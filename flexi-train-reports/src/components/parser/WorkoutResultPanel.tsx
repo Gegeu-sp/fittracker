@@ -1,0 +1,220 @@
+import {
+  Brain,
+  CheckCircle,
+  Instagram,
+  MessageCircle,
+  Phone,
+  Send,
+  Target,
+  TrendingUp,
+  Zap,
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import type { Database } from "@/integrations/supabase/types";
+import { getExerciseTotalReps, type ParsedWorkout } from "@/lib/workoutParserModel";
+
+type AlunoRow = Database["public"]["Tables"]["alunos"]["Row"];
+
+interface WorkoutResultPanelProps {
+  parsedWorkout: ParsedWorkout | null;
+  selectedAluno?: AlunoRow;
+  targetNumber: string;
+  usingWhatsapp: boolean;
+  fallbackTelefone: boolean;
+  canSend: boolean;
+  isExporting: boolean;
+  isSendingWhatsapp: boolean;
+  onDownloadStory: () => void;
+  onSendWhatsapp: () => void;
+}
+
+const WorkoutResultPanel = ({
+  parsedWorkout,
+  selectedAluno,
+  targetNumber,
+  usingWhatsapp,
+  fallbackTelefone,
+  canSend,
+  isExporting,
+  isSendingWhatsapp,
+  onDownloadStory,
+  onSendWhatsapp,
+}: WorkoutResultPanelProps) => {
+  return (
+    <Card className="card-fitness">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <CheckCircle
+            className={`h-5 w-5 ${parsedWorkout ? "text-success" : "text-muted-foreground"}`}
+          />
+          Resultado do Processamento
+        </CardTitle>
+      </CardHeader>
+
+      <CardContent>
+        {parsedWorkout ? (
+          <div className="space-y-6 animate-slide-up">
+            {/* Summary Stats */}
+            <div className="grid grid-cols-2 gap-4 tabular-nums">
+              <div className="bg-primary/10 p-3 rounded-lg text-center">
+                <div className="text-2xl font-bold text-primary">{parsedWorkout.totalSets}</div>
+                <div className="text-xs text-muted-foreground">Séries Totais</div>
+              </div>
+              <div className="bg-primary/10 p-3 rounded-lg text-center">
+                <div className="text-2xl font-bold text-primary">
+                  {parsedWorkout.totalReps.toLocaleString("pt-BR")}
+                </div>
+                <div className="text-xs text-muted-foreground">Repetições</div>
+              </div>
+            </div>
+
+            <div className="bg-fitness-gradient p-4 rounded-lg text-center tabular-nums">
+              <div className="text-3xl font-bold text-black">
+                {parsedWorkout.totalVolume.toFixed(1)} kg
+              </div>
+              <div className="text-sm text-black/80">Volume Total</div>
+            </div>
+
+            {/* Exercises List & Action Bar */}
+            <div className="space-y-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <h4 className="font-medium text-primary flex items-center gap-2 shrink-0">
+                  <Target className="h-4 w-4" />
+                  Exercícios Identificados ({parsedWorkout.exercises.length})
+                </h4>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedAluno && (
+                    <Badge
+                      variant="outline"
+                      className={
+                        usingWhatsapp
+                          ? "border-green-300 text-green-700"
+                          : fallbackTelefone
+                            ? "border-amber-300 text-amber-700"
+                            : "border-destructive/30 text-destructive"
+                      }
+                    >
+                      {usingWhatsapp ? (
+                        <>
+                          <MessageCircle className="h-3.5 w-3.5 mr-1 shrink-0" />
+                          <span className="truncate max-w-[180px]">
+                            Via WhatsApp: {targetNumber}
+                          </span>
+                        </>
+                      ) : fallbackTelefone ? (
+                        <>
+                          <Phone className="h-3.5 w-3.5 mr-1 shrink-0" />
+                          <span className="truncate max-w-[180px]">
+                            Via Telefone: {targetNumber}
+                          </span>
+                        </>
+                      ) : (
+                        <>Sem número cadastrado</>
+                      )}
+                    </Badge>
+                  )}
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={onDownloadStory}
+                    disabled={isExporting}
+                    className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white"
+                  >
+                    {isExporting ? (
+                      <Zap className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Instagram className="h-4 w-4 mr-2" />
+                    )}
+                    {isExporting ? "Gerando..." : "Story IG"}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={onSendWhatsapp}
+                    disabled={!canSend || isSendingWhatsapp}
+                    className="bg-green-600 hover:bg-green-700 text-white"
+                  >
+                    {isSendingWhatsapp ? (
+                      <Zap className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4 mr-2" />
+                    )}
+                    {isSendingWhatsapp ? "Enviando..." : "Enviar WhatsApp"}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="max-h-[540px] overflow-y-auto pr-1 space-y-3">
+                {parsedWorkout.exercises.map((exercise, index) => {
+                  const totalRepsExercise = getExerciseTotalReps(exercise);
+                  return (
+                    <div
+                      key={`${exercise.name}-${index}`}
+                      className="bg-secondary/10 p-3 rounded-lg border border-secondary/20"
+                    >
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 mb-2">
+                        <h5 className="font-medium text-foreground break-words">
+                          <span className="text-primary/80 mr-1.5 tabular-nums">{index + 1}.</span>
+                          {exercise.name}
+                        </h5>
+
+                        <Badge
+                          variant="outline"
+                          className="border-primary/30 text-primary shrink-0 tabular-nums"
+                        >
+                          {exercise.totalSets}s • {totalRepsExercise}r •{" "}
+                          {exercise.totalVolume.toFixed(1)} kg
+                        </Badge>
+                      </div>
+
+                      <div className="space-y-1">
+                        {exercise.details.map((detail, detailIndex) => (
+                          <div
+                            key={detailIndex}
+                            className="flex items-center justify-between gap-2 text-sm text-muted-foreground tabular-nums"
+                          >
+                            <span>
+                              {detail.sets} série{detail.sets > 1 ? "s" : ""} × {detail.reps} rep ×{" "}
+                              {detail.weight} kg
+                            </span>
+                            <span className="font-medium text-foreground/80 shrink-0">
+                              = {detail.volume.toFixed(1)} kg
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Summary */}
+            <div className="bg-success/10 p-4 rounded-lg border border-success/20">
+              <div className="flex items-center gap-2 mb-2">
+                <TrendingUp className="h-4 w-4 text-success" />
+                <span className="font-medium text-success">Resumo do Treino</span>
+              </div>
+              <p className="text-sm text-muted-foreground tabular-nums">{parsedWorkout.summary}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="text-center py-12 text-muted-foreground">
+            <Brain className="h-12 w-12 mx-auto mb-4 opacity-50" />
+            <p>
+              Cole a descrição do treino e clique em &quot;Processar Treino&quot; para ver os
+              resultados
+            </p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
+export default WorkoutResultPanel;

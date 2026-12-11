@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -27,8 +27,8 @@ import { toast } from "@/hooks/use-toast";
 import { getWorkouts } from "@/services/apiWorkouts";
 import { useNavigate } from "react-router-dom";
 import { formatDateDisplay, safeAvatarSrc } from "@/lib/utils";
+import { buildWeeklyVolumeSeries } from "@/lib/weeklyVolume";
 import { useMetrics } from "@/hooks/useMetrics";
-import type { WorkoutWithDetails } from "@/services/apiWorkouts";
 
 interface RecentActivity {
   id: string;
@@ -40,16 +40,9 @@ interface RecentActivity {
   exercises: number;
 }
 
-interface WeeklyVolumePoint {
-  name: string;
-  volume: number;
-  fullDate: string;
-}
-
 const Dashboard = () => {
   const navigate = useNavigate();
-  const [weeklyVolumeData, setWeeklyVolumeData] = useState<WeeklyVolumePoint[]>([]);
-  
+
   // Use unified metrics hook
   const { 
     totalStudents, 
@@ -69,30 +62,7 @@ const Dashboard = () => {
     queryFn: getWorkouts,
   });
 
-  // Prepare Chart Data
-  if (!loading && weeklyVolumeData.length === 0 && workouts.length > 0) {
-    const last7Days = [...Array(7)].map((_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (6 - i));
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
-    });
-
-    const volumeData = last7Days.map(date => {
-      const [yy, mm, dd] = date.split('-');
-      const localDate = new Date(Number(yy), Number(mm) - 1, Number(dd));
-      const dayWorkouts = workouts.filter(w => w.data_treino === date);
-      const volume = dayWorkouts.reduce((sum, w) => sum + (w.volume_total || 0), 0);
-      return {
-        name: localDate.toLocaleDateString('pt-BR', { weekday: 'short' }),
-        volume: Math.round(volume),
-        fullDate: date
-      };
-    });
-    setWeeklyVolumeData(volumeData);
-  }
+  const weeklyVolumeData = useMemo(() => buildWeeklyVolumeSeries(workouts), [workouts]);
 
   const recentActivities: RecentActivity[] = workouts
     .slice(0, 5)

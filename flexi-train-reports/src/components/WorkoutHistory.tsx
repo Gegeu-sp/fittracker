@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +32,7 @@ type AlunoRow = Database['public']['Tables']['alunos']['Row'];
 
 const WorkoutHistory = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [workouts, setWorkouts] = useState<WorkoutWithDetails[]>([]);
   const [alunos, setAlunos] = useState<AlunoRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -84,6 +86,7 @@ const WorkoutHistory = () => {
     setIsDeleting(true);
     try {
       await deleteWorkout(workoutToDelete.id);
+      await queryClient.invalidateQueries({ queryKey: ["workouts"] });
       setWorkouts(prev => prev.filter(w => w.id !== workoutToDelete.id));
       toast({
         title: "Treino excluído",
