@@ -120,7 +120,7 @@ const App = () => {
                   size="sm" 
                   onClick={async () => {
                     await supabase.auth.signOut();
-                    window.location.reload(); // Forçar recarregamento limpo
+                    window.location.assign("/");
                   }}
                   className="flex items-center gap-2 shadow-lg hover:bg-red-700"
                 >
