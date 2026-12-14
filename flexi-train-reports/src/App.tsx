@@ -5,7 +5,7 @@ import Login from "./components/Login";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import AppSidebar from "./components/Sidebar";
@@ -13,6 +13,7 @@ import Dashboard from "./components/Dashboard";
 import StudentList from "./components/StudentList";
 import StudentDetails from "./components/StudentDetails";
 import WorkoutParser from "./components/WorkoutParser";
+import WorkoutSession from "./components/WorkoutSession";
 import WorkoutHistory from "./components/WorkoutHistory";
 import WorkoutReports from "./components/WorkoutReports";
 import Settings from "./components/Settings";
@@ -112,37 +113,62 @@ const App = () => {
           <SidebarProvider defaultOpen={true}>
             <div className="min-h-screen flex w-full bg-background relative">
               <AppSidebar />
-              
-              {/* Botão Temporário de Logout */}
-              <div className="absolute top-4 right-4 z-50">
-                <Button 
-                  variant="destructive" 
-                  size="sm" 
-                  onClick={async () => {
-                    await supabase.auth.signOut();
-                    window.location.assign("/");
-                  }}
-                  className="flex items-center gap-2 shadow-lg hover:bg-red-700"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Sair (Teste)
-                </Button>
-              </div>
 
-              <main className="flex-1 overflow-auto">
-                <Routes>
-                  <Route path="/" element={<Dashboard />} />
-                  <Route path="/students" element={<StudentList />} />
-                  <Route path="/students/:id" element={<StudentDetails />} />
-                  <Route path="/parser" element={<WorkoutParser />} />
-                  <Route path="/dev/parser-tester" element={<ParserEquivalenceTester />} />
-                  <Route path="/workouts" element={<WorkoutHistory />} />
-                  <Route path="/reports" element={<WorkoutReports />} />
-                  <Route path="/settings" element={<Settings />} />
-                  {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-              </main>
+              <div className="flex-1 flex flex-col min-w-0 relative">
+                {/* Cabeçalho compacto mobile com gatilho visível do menu lateral */}
+                <header className="md:hidden sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-border bg-background/95 backdrop-blur px-4 py-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <SidebarTrigger aria-label="Abrir menu lateral" />
+                    <span className="font-bold text-sm text-foreground truncate">
+                      FitTracker Pro
+                    </span>
+                  </div>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={async () => {
+                      await supabase.auth.signOut();
+                      window.location.assign("/");
+                    }}
+                    className="flex items-center gap-1.5 shrink-0"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Sair
+                  </Button>
+                </header>
+
+                {/* Botão de Logout em Desktop */}
+                <div className="hidden md:block absolute top-4 right-4 z-50">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={async () => {
+                      await supabase.auth.signOut();
+                      window.location.assign("/");
+                    }}
+                    className="flex items-center gap-2 shadow-lg hover:bg-red-700"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sair (Teste)
+                  </Button>
+                </div>
+
+                <main className="flex-1 overflow-auto">
+                  <Routes>
+                    <Route path="/" element={<Dashboard />} />
+                    <Route path="/students" element={<StudentList />} />
+                    <Route path="/students/:id" element={<StudentDetails />} />
+                    <Route path="/session" element={<WorkoutSession />} />
+                    <Route path="/parser" element={<WorkoutParser />} />
+                    <Route path="/dev/parser-tester" element={<ParserEquivalenceTester />} />
+                    <Route path="/workouts" element={<WorkoutHistory />} />
+                    <Route path="/reports" element={<WorkoutReports />} />
+                    <Route path="/settings" element={<Settings />} />
+                    {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </main>
+              </div>
             </div>
           </SidebarProvider>
         </BrowserRouter>
