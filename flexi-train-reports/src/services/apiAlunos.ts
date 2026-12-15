@@ -48,7 +48,7 @@ export async function getAlunoById(id: string): Promise<AlunoRow | null> {
       .from('alunos')
       .select('*')
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
     if (error) {
       console.error('Erro ao buscar aluno por id:', error);

@@ -24,8 +24,9 @@ export type Database = {
           objetivo: string | null
           status: string
           telefone: string | null
-          whatsapp: string | null
           updated_at: string
+          user_id: string
+          whatsapp: string | null
         }
         Insert: {
           created_at?: string
@@ -36,8 +37,9 @@ export type Database = {
           objetivo?: string | null
           status?: string
           telefone?: string | null
-          whatsapp?: string | null
           updated_at?: string
+          user_id?: string
+          whatsapp?: string | null
         }
         Update: {
           created_at?: string
@@ -48,8 +50,33 @@ export type Database = {
           objetivo?: string | null
           status?: string
           telefone?: string | null
-          whatsapp?: string | null
           updated_at?: string
+          user_id?: string
+          whatsapp?: string | null
+        }
+        Relationships: []
+      }
+      app_settings: {
+        Row: {
+          created_at: string
+          id: string
+          key: string
+          user_id: string
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          key: string
+          user_id?: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key?: string
+          user_id?: string
+          value?: string
         }
         Relationships: []
       }
@@ -62,6 +89,7 @@ export type Database = {
           peso: number
           repeticoes: string
           series: number
+          user_id: string
           volume: number
         }
         Insert: {
@@ -72,6 +100,7 @@ export type Database = {
           peso: number
           repeticoes: string
           series: number
+          user_id?: string
           volume: number
         }
         Update: {
@@ -82,6 +111,7 @@ export type Database = {
           peso?: number
           repeticoes?: string
           series?: number
+          user_id?: string
           volume?: number
         }
         Relationships: [
@@ -101,6 +131,7 @@ export type Database = {
           nome: string
           ordem: number
           total_series: number
+          user_id: string
           volume_total: number
           workout_id: string
         }
@@ -110,6 +141,7 @@ export type Database = {
           nome: string
           ordem?: number
           total_series?: number
+          user_id?: string
           volume_total?: number
           workout_id: string
         }
@@ -119,6 +151,7 @@ export type Database = {
           nome?: string
           ordem?: number
           total_series?: number
+          user_id?: string
           volume_total?: number
           workout_id?: string
         }
@@ -144,6 +177,7 @@ export type Database = {
           total_repeticoes: number
           total_series: number
           updated_at: string
+          user_id: string
           volume_total: number
         }
         Insert: {
@@ -157,6 +191,7 @@ export type Database = {
           total_repeticoes?: number
           total_series?: number
           updated_at?: string
+          user_id?: string
           volume_total?: number
         }
         Update: {
@@ -170,6 +205,7 @@ export type Database = {
           total_repeticoes?: number
           total_series?: number
           updated_at?: string
+          user_id?: string
           volume_total?: number
         }
         Relationships: [

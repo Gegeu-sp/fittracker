@@ -25,6 +25,8 @@ import {
   BarChart
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { getScopedStorageKey } from "@/lib/authValidation";
 import { getAlunos } from "@/services/apiAlunos";
 import { createWorkout, updateWorkout } from "@/services/apiWorkouts";
 import { sendWorkoutImage } from "@/services/apiWhatsapp";
@@ -189,6 +191,7 @@ interface EditWorkoutState {
 
 const WorkoutParserModel = () => {
   const location = useLocation();
+  const { user } = useAuth();
   const [workoutText, setWorkoutText] = useState("");
   const [parsedWorkout, setParsedWorkout] = useState<ParsedWorkout | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -480,7 +483,10 @@ const WorkoutParserModel = () => {
                               toast({ title: "Erro", description: "Falha na imagem.", variant: "destructive" });
                               return;
                           }
-                          const instanceName = localStorage.getItem('whatsapp_instance_name') || 'Personal';
+                          const storageKey = user
+                            ? getScopedStorageKey(user.id, 'whatsapp_instance_name')
+                            : 'whatsapp_instance_name';
+                          const instanceName = localStorage.getItem(storageKey) || 'Personal';
                           const caption = `Treino ${dataTreino} ${tipoTreino}`;
                           try {
                               await sendWorkoutImage(instanceName, targetNumber, base64, caption);

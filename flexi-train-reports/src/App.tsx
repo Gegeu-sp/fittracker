@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Session } from "@supabase/supabase-js";
+import { useState } from "react";
+import { AuthProvider, useAuth } from "./hooks/useAuth";
 import Login from "./components/Login";
+import ResetPassword from "./components/ResetPassword";
+import type { AuthViewMode } from "./lib/authValidation";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -34,50 +35,52 @@ const queryClient = new QueryClient({
   },
 });
 
-const App = () => {
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+const AppContent = () => {
+  const {
+    session,
+    identity,
+    loading,
+    isPasswordRecovery,
+    clearPasswordRecovery,
+    signOut,
+  } = useAuth();
+  const [authViewMode, setAuthViewMode] = useState<AuthViewMode>("login");
+  const [authBannerError, setAuthBannerError] = useState<string | null>(null);
+  const [isResetRoute, setIsResetRoute] = useState(
+    () => window.location.pathname === "/reset-password",
+  );
 
-  useEffect(() => {
-    let mounted = true;
+  // Renderização Condicional - GATEKEEPER
 
-    // 1. Verificar sessão inicial
-    const checkSession = async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (mounted) {
-          setSession(session);
-        }
-      } catch (error) {
-        console.error("Erro ao verificar sessão:", error);
-      } finally {
-        if (mounted) {
-          setLoading(false);
-        }
-      }
-    };
+  // Estado 1: Recuperação de Senha (/reset-password ou evento PASSWORD_RECOVERY)
+  if (isPasswordRecovery || isResetRoute) {
+    return (
+      <ResetPassword
+        onRequestNewLink={(errorMessage) => {
+          window.history.replaceState({}, document.title, "/");
+          setIsResetRoute(false);
+          clearPasswordRecovery();
+          setAuthBannerError(errorMessage || null);
+          setAuthViewMode("forgot");
+        }}
+        onBackToLogin={() => {
+          window.history.replaceState({}, document.title, "/");
+          setIsResetRoute(false);
+          clearPasswordRecovery();
+          setAuthBannerError(null);
+          setAuthViewMode("login");
+        }}
+        onCompleted={() => {
+          window.history.replaceState({}, document.title, "/");
+          setIsResetRoute(false);
+          setAuthBannerError(null);
+          setAuthViewMode("login");
+        }}
+      />
+    );
+  }
 
-    checkSession();
-
-    // 2. Escutar mudanças de autenticação
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (mounted) {
-        setSession(session);
-        setLoading(false);
-      }
-    });
-
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
-  }, []);
-
-  // 3. Renderização Condicional - GATEKEEPER
-
-  // Estado 1: Carregando (Bloqueio Total)
+  // Estado 2: Carregando (Bloqueio Total)
   if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-[#0a0a0a] text-white">
@@ -89,90 +92,102 @@ const App = () => {
     );
   }
 
-  // Estado 2: Não Autenticado (Login)
+  // Estado 3: Não Autenticado (Login / Criar conta / Esqueci minha senha)
   if (!session) {
     return (
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <Toaster />
-          <Sonner />
-          <Login />
-        </TooltipProvider>
-      </QueryClientProvider>
+      <Login
+        initialMode={authViewMode}
+        initialBannerError={authBannerError}
+      />
     );
   }
 
   // Estado 3: Autenticado (App Protegido)
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <ConnectionStatus />
-        <BrowserRouter>
-          <SidebarProvider defaultOpen={true}>
-            <div className="min-h-screen flex w-full bg-background relative">
-              <AppSidebar />
+    <>
+      <ConnectionStatus />
+      <BrowserRouter>
+        <SidebarProvider defaultOpen={true}>
+          <div className="min-h-screen flex w-full bg-background relative">
+            <AppSidebar />
 
-              <div className="flex-1 flex flex-col min-w-0 relative">
-                {/* Cabeçalho compacto mobile com gatilho visível do menu lateral */}
-                <header className="md:hidden sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-border bg-background/95 backdrop-blur px-4 py-2.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <SidebarTrigger aria-label="Abrir menu lateral" />
-                    <span className="font-bold text-sm text-foreground truncate">
+            <div className="flex-1 flex flex-col min-w-0 relative">
+              {/* Cabeçalho compacto mobile com gatilho visível do menu lateral e conta ativa */}
+              <header className="md:hidden sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-border bg-background/95 backdrop-blur px-4 py-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <SidebarTrigger aria-label="Abrir menu lateral" />
+                  <div className="min-w-0">
+                    <span className="block font-bold text-sm text-foreground truncate">
                       FitTracker Pro
                     </span>
+                    {identity && (
+                      <span className="block text-[11px] text-muted-foreground truncate">
+                        {identity.email || identity.displayName}
+                      </span>
+                    )}
                   </div>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={async () => {
-                      await supabase.auth.signOut();
-                      window.location.assign("/");
-                    }}
-                    className="flex items-center gap-1.5 shrink-0"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    Sair
-                  </Button>
-                </header>
-
-                {/* Botão de Logout em Desktop */}
-                <div className="hidden md:block absolute top-4 right-4 z-50">
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={async () => {
-                      await supabase.auth.signOut();
-                      window.location.assign("/");
-                    }}
-                    className="flex items-center gap-2 shadow-lg hover:bg-red-700"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    Sair (Teste)
-                  </Button>
                 </div>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={async () => {
+                    await signOut();
+                  }}
+                  className="flex items-center gap-1.5 shrink-0"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sair
+                </Button>
+              </header>
 
-                <main className="flex-1 overflow-auto">
-                  <Routes>
-                    <Route path="/" element={<Dashboard />} />
-                    <Route path="/students" element={<StudentList />} />
-                    <Route path="/students/:id" element={<StudentDetails />} />
-                    <Route path="/session" element={<WorkoutSession />} />
-                    <Route path="/parser" element={<WorkoutParser />} />
-                    <Route path="/dev/parser-tester" element={<ParserEquivalenceTester />} />
-                    <Route path="/workouts" element={<WorkoutHistory />} />
-                    <Route path="/reports" element={<WorkoutReports />} />
-                    <Route path="/settings" element={<Settings />} />
-                    {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-                    <Route path="*" element={<NotFound />} />
-                  </Routes>
-                </main>
+              {/* Botão de Logout em Desktop */}
+              <div className="hidden md:block absolute top-4 right-4 z-50">
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={async () => {
+                    await signOut();
+                  }}
+                  className="flex items-center gap-2 shadow-lg hover:bg-red-700"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sair
+                </Button>
               </div>
+
+              <main className="flex-1 overflow-auto">
+                <Routes>
+                  <Route path="/" element={<Dashboard />} />
+                  <Route path="/students" element={<StudentList />} />
+                  <Route path="/students/:id" element={<StudentDetails />} />
+                  <Route path="/session" element={<WorkoutSession />} />
+                  <Route path="/parser" element={<WorkoutParser />} />
+                  <Route path="/dev/parser-tester" element={<ParserEquivalenceTester />} />
+                  <Route path="/workouts" element={<WorkoutHistory />} />
+                  <Route path="/reports" element={<WorkoutReports />} />
+                  <Route path="/settings" element={<Settings />} />
+                  {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </main>
             </div>
-          </SidebarProvider>
-        </BrowserRouter>
-      </TooltipProvider>
+          </div>
+        </SidebarProvider>
+      </BrowserRouter>
+    </>
+  );
+};
+
+const App = () => {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <AppContent />
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 };

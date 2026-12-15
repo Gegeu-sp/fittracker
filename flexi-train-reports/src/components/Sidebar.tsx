@@ -23,8 +23,10 @@ import {
   TrendingUp,
   Target,
   Timer,
+  User,
 } from "lucide-react";
 import { useMetrics } from "@/hooks/useMetrics";
+import { useAuth } from "@/hooks/useAuth";
 
 const menuItems = [
   {
@@ -76,6 +78,7 @@ const AppSidebar = () => {
   const location = useLocation();
   const currentPath = location.pathname;
   const { activeStudents, weeklyWorkouts, monthlyGrowth, loading } = useMetrics();
+  const { identity } = useAuth();
 
   const isActive = (path: string) => {
     if (path === "/") {
@@ -209,6 +212,27 @@ const AppSidebar = () => {
 
       {/* Footer */}
       <SidebarFooter className="border-t border-sidebar-border p-3 mt-auto group-data-[collapsible=icon]:p-1.5">
+        {identity && (
+          <div
+            title={`${identity.displayName}${identity.email ? ` (${identity.email})` : ""}`}
+            className="flex items-center gap-2.5 rounded-lg border border-sidebar-border bg-sidebar-accent/25 p-2 mb-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-1.5"
+          >
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary">
+              <User className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+              <p className="text-xs font-semibold text-sidebar-foreground truncate">
+                {identity.displayName}
+              </p>
+              {identity.email && (
+                <p className="text-[11px] text-sidebar-foreground/60 truncate">
+                  {identity.email}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="text-center mb-3 group-data-[collapsible=icon]:hidden">
           <p className="text-xs text-sidebar-foreground/60">FitTracker Pro v1.0</p>
           <p className="text-xs text-sidebar-foreground/40 mt-1">Sistema Personal Trainer</p>

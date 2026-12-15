@@ -3,6 +3,8 @@ import { useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Brain } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { getScopedStorageKey } from "@/lib/authValidation";
 import { getAlunos } from "@/services/apiAlunos";
 import { createWorkout, updateWorkout } from "@/services/apiWorkouts";
 import { sendWorkoutImage } from "@/services/apiWhatsapp";
@@ -46,6 +48,7 @@ Leg press
 const WorkoutParser = () => {
   const location = useLocation();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
   const [workoutText, setWorkoutText] = useState("");
   const [parsedWorkout, setParsedWorkout] = useState<ParsedWorkout | null>(null);
@@ -260,7 +263,10 @@ const WorkoutParser = () => {
       }
 
       toast({ title: "Enviando", description: `Enviando para ${targetNumber}...` });
-      const instanceName = localStorage.getItem("whatsapp_instance_name") || "Personal";
+      const storageKey = user
+        ? getScopedStorageKey(user.id, "whatsapp_instance_name")
+        : "whatsapp_instance_name";
+      const instanceName = localStorage.getItem(storageKey) || "Personal";
       const caption = `Treino ${formatDateDisplay(dataTreino)}${tipoTreino ? ` - ${tipoTreino}` : ""}`;
 
       await sendWorkoutImage(instanceName, targetNumber, base64, caption);

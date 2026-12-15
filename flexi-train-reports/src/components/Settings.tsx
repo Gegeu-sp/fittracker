@@ -3,8 +3,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { createInstance, connectInstance } from "@/services/apiWhatsapp";
+import { useAuth } from "@/hooks/useAuth";
+import { getScopedStorageKey } from "@/lib/authValidation";
 
 const Settings = () => {
+  const { user } = useAuth();
   const [qrBase64, setQrBase64] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -15,7 +18,10 @@ const Settings = () => {
       await createInstance(instanceName);
       const base64 = await connectInstance(instanceName);
       setQrBase64(base64);
-      localStorage.setItem("whatsapp_instance_name", instanceName);
+      const storageKey = user
+        ? getScopedStorageKey(user.id, "whatsapp_instance_name")
+        : "whatsapp_instance_name";
+      localStorage.setItem(storageKey, instanceName);
       toast({ title: "WhatsApp", description: "Instância criada. Leia o QR Code para conectar." });
     } catch (error) {
       toast({ title: "Erro ao conectar WhatsApp", description: "Verifique o servidor Evolution API (porta 8082).", variant: "destructive" });
