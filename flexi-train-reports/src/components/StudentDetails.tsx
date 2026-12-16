@@ -1,72 +1,50 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { 
-  ArrowLeft, 
-  Calendar, 
-  Dumbbell, 
-  TrendingUp, 
-  Award, 
-  Activity,
-  Copy,
-  Clock,
+import {
+  ArrowLeft,
+  BarChart3,
+  Calendar,
+  Dumbbell,
+  FileCode2,
+  HeartPulse,
+  ListChecks,
   Mail,
+  MessageCircle,
   Phone,
-  MessageCircle
+  TrendingUp,
 } from "lucide-react";
-import { 
-  Card, 
-  CardContent, 
-  CardHeader, 
-  CardTitle,
-  CardDescription
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip as RechartsTooltip, 
-  ResponsiveContainer 
-} from 'recharts';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
 import { getAlunoById } from "@/services/apiAlunos";
 import { getWorkoutsByAluno, type WorkoutWithDetails } from "@/services/apiWorkouts";
-import { getStudentTotalLifetimeVolume } from "@/hooks/useMetrics";
 import StudentMonthlyReport from "@/components/StudentMonthlyReport";
 import type { Aluno } from "@/types/aluno";
-import { safeAvatarSrc } from "@/lib/utils";
-import { formatDateDisplay } from "@/lib/utils";
+import { safeAvatarSrc, formatDateDisplay } from "@/lib/utils";
+import {
+  computeStudentAnalytics,
+  DEFAULT_ANALYTICS_CONFIG,
+  type AnalyticsConfig,
+  type NormalizedSession,
+} from "@/lib/studentAnalytics";
+import AnalyticsControlBar from "@/components/student-analytics/AnalyticsControlBar";
+import OverviewSection from "@/components/student-analytics/OverviewSection";
+import LoadDistributionSection from "@/components/student-analytics/LoadDistributionSection";
+import StrengthAndPrilepinSection from "@/components/student-analytics/StrengthAndPrilepinSection";
+import PeriodParserExportSection from "@/components/student-analytics/PeriodParserExportSection";
+import PulseAndAuditSection from "@/components/student-analytics/PulseAndAuditSection";
+import SessionHistorySection from "@/components/student-analytics/SessionHistorySection";
+import SessionDetailDrawer from "@/components/student-analytics/SessionDetailDrawer";
 
 const StudentDetails = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  interface ChartPoint {
-    date: string;
-    fullDate: string;
-    volume: number;
-    type: string | null;
-  }
-  const [chartData, setChartData] = useState<ChartPoint[]>([]);
+  const [config, setConfig] = useState<AnalyticsConfig>(() => DEFAULT_ANALYTICS_CONFIG);
+  const [selectedSession, setSelectedSession] = useState<NormalizedSession | null>(null);
 
   // Fetch student details
   const { data: student, isLoading: isLoadingStudent } = useQuery({
@@ -82,24 +60,32 @@ const StudentDetails = () => {
     enabled: !!id
   });
 
-  // Process data for chart and stats when workouts are loaded
-  useEffect(() => {
-    if (workouts && workouts.length > 0) {
-      // Sort by date ascending for chart
-      const sortedWorkouts = [...workouts].sort((a, b) => 
-        new Date(a.data_treino).getTime() - new Date(b.data_treino).getTime()
-      );
+  const analytics = useMemo(
+    () => computeStudentAnalytics(workouts || [], config),
+    [workouts, config]
+  );
 
-      const data = sortedWorkouts.map(workout => ({
-        date: new Date(workout.data_treino).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
-        fullDate: formatDateDisplay(workout.data_treino),
-        volume: workout.volume_total,
-        type: workout.tipo_treino
-      }));
+  const originalWorkoutById = useMemo(
+    () => new Map((workouts || []).map((w) => [w.id, w])),
+    [workouts]
+  );
 
-      setChartData(data);
+  const periodLabel = useMemo(() => {
+    switch (config.periodPreset) {
+      case "28d":
+        return "Últimos 28 dias";
+      case "56d":
+        return "Últimos 56 dias";
+      case "84d":
+        return "Últimos 84 dias";
+      case "all":
+        return "Todo o histórico";
+      case "custom":
+        return analytics.startDate && analytics.endDate
+          ? `${formatDateDisplay(analytics.startDate)} a ${formatDateDisplay(analytics.endDate)}`
+          : "Período personalizado";
     }
-  }, [workouts]);
+  }, [config.periodPreset, analytics.startDate, analytics.endDate]);
 
   const getInitials = (name: string) => {
     return name
@@ -162,16 +148,9 @@ const StudentDetails = () => {
     );
   }
 
-  // Calculate Stats
-  const totalWorkouts = workouts?.length || 0;
-  const totalLifetimeVolume = workouts ? getStudentTotalLifetimeVolume(workouts) : 0;
-  const lastActivity = workouts && workouts.length > 0 
-    ? formatDateDisplay(workouts[0].data_treino)
-    : 'Sem registros';
-
   return (
     <div className="min-h-screen bg-subtle-gradient p-6 animate-fade-in">
-      <div className="max-w-7xl mx-auto space-y-8">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="space-y-6">
           <Button 
@@ -227,191 +206,102 @@ const StudentDetails = () => {
             </div>
 
             <div className="flex items-center gap-3">
-            <StudentMonthlyReport student={student as Aluno} workouts={workouts || []} />
-            <Button onClick={() => navigate('/parser')} className="btn-fitness">
-              <Dumbbell className="mr-2 h-4 w-4" />
-              Novo Treino
-            </Button>
+              <StudentMonthlyReport student={student as Aluno} workouts={workouts || []} />
+              <Button onClick={() => navigate('/parser')} className="btn-fitness">
+                <Dumbbell className="mr-2 h-4 w-4" />
+                Novo Treino
+              </Button>
             </div>
           </div>
         </div>
 
-        {/* Highlights */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card className="card-fitness hover-glow">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Total de Treinos</CardTitle>
-              <Award className="h-4 w-4 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{totalWorkouts}</div>
-              <p className="text-xs text-muted-foreground">Sessões realizadas</p>
-            </CardContent>
-          </Card>
+        {/* Analytics Control Bar */}
+        <AnalyticsControlBar
+          config={config}
+          onChange={setConfig}
+          dateRangeError={analytics.dateRangeError}
+          totalFilteredWorkouts={analytics.sessions.length}
+          totalAllWorkouts={analytics.totalWorkoutsAllTime}
+          startDate={analytics.startDate}
+          endDate={analytics.endDate}
+        />
 
-          <Card className="card-fitness hover-glow">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Volume Total</CardTitle>
-              <TrendingUp className="h-4 w-4 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{totalLifetimeVolume.toLocaleString()} kg</div>
-              <p className="text-xs text-muted-foreground">Acumulado em todas as sessões</p>
-            </CardContent>
-          </Card>
+        {/* Deep Analytics & Extraction Tabs */}
+        <Tabs defaultValue="overview" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 h-auto gap-1 p-1">
+            <TabsTrigger value="overview" className="gap-1.5 py-2 text-xs sm:text-sm">
+              <BarChart3 className="h-4 w-4 shrink-0" />
+              <span>Visão Geral &amp; Carga</span>
+            </TabsTrigger>
+            <TabsTrigger value="strength" className="gap-1.5 py-2 text-xs sm:text-sm">
+              <TrendingUp className="h-4 w-4 shrink-0" />
+              <span>Força (1RM) &amp; Prilepin</span>
+            </TabsTrigger>
+            <TabsTrigger value="parser" className="gap-1.5 py-2 text-xs sm:text-sm">
+              <FileCode2 className="h-4 w-4 shrink-0" />
+              <span>Parser do Período</span>
+            </TabsTrigger>
+            <TabsTrigger value="pulse" className="gap-1.5 py-2 text-xs sm:text-sm">
+              <HeartPulse className="h-4 w-4 shrink-0" />
+              <span>Pulso &amp; Auditoria</span>
+            </TabsTrigger>
+            <TabsTrigger value="sessions" className="gap-1.5 py-2 text-xs sm:text-sm">
+              <ListChecks className="h-4 w-4 shrink-0" />
+              <span>Sessões ({analytics.sessions.length})</span>
+            </TabsTrigger>
+          </TabsList>
 
-          <Card className="card-fitness hover-glow">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Última Atividade</CardTitle>
-              <Clock className="h-4 w-4 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{lastActivity}</div>
-              <p className="text-xs text-muted-foreground">Data do último treino</p>
-            </CardContent>
-          </Card>
-        </div>
+          <TabsContent value="overview" className="space-y-6 mt-0">
+            <OverviewSection analytics={analytics} config={config} />
+            <LoadDistributionSection analytics={analytics} config={config} />
+          </TabsContent>
 
-        {/* Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <Card className="card-fitness lg:col-span-3">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Activity className="h-5 w-5 text-primary" />
-                Evolução de Volume de Carga
-              </CardTitle>
-              <CardDescription>
-                Acompanhamento do volume total (séries x repetições x carga) ao longo do tempo.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[300px] w-full">
-                {chartData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="colorVolume" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
-                          <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
-                        </linearGradient>
-                      </defs>
-                      <XAxis 
-                        dataKey="date" 
-                        stroke="#888888" 
-                        fontSize={12} 
-                        tickLine={false} 
-                        axisLine={false} 
-                      />
-                      <YAxis 
-                        stroke="#888888" 
-                        fontSize={12} 
-                        tickLine={false} 
-                        axisLine={false}
-                        tickFormatter={(value) => `${(value / 1000).toFixed(0)}k`} 
-                      />
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.1} />
-                      <RechartsTooltip
-                        contentStyle={{ 
-                          backgroundColor: 'hsl(var(--card))', 
-                          border: '1px solid hsl(var(--border))',
-                          borderRadius: '8px'
-                        }}
-                        labelStyle={{ color: 'hsl(var(--muted-foreground))' }}
-                        formatter={(value: number) => [`${value.toLocaleString()} kg`, 'Volume Total']}
-                        labelFormatter={(label, payload) => payload[0]?.payload.fullDate || label}
-                      />
-                      <Area 
-                        type="monotone" 
-                        dataKey="volume" 
-                        stroke="hsl(var(--primary))" 
-                        fillOpacity={1} 
-                        fill="url(#colorVolume)" 
-                        strokeWidth={2}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="flex h-full items-center justify-center text-muted-foreground">
-                    Dados insuficientes para gerar gráfico
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+          <TabsContent value="strength" className="space-y-6 mt-0">
+            <StrengthAndPrilepinSection
+              analytics={analytics}
+              config={config}
+              onConfigChange={setConfig}
+            />
+          </TabsContent>
 
-        {/* Workout History */}
-        <Card className="card-fitness">
-          <CardHeader>
-            <CardTitle>Histórico de Treinos</CardTitle>
-            <CardDescription>
-              Lista completa de sessões registradas para este aluno.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {workouts && workouts.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Data</TableHead>
-                    <TableHead>Tipo/Foco</TableHead>
-                    <TableHead>Exercícios</TableHead>
-                    <TableHead>Volume Total</TableHead>
-                    <TableHead className="text-right">Ações</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {workouts.map((workout) => (
-                    <TableRow key={workout.id} className="group hover:bg-muted/50 transition-colors">
-                      <TableCell className="font-medium">
-                        {formatDateDisplay(workout.data_treino)}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="font-normal">
-                          {workout.tipo_treino || 'Geral'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{workout.total_exercicios} mov.</TableCell>
-                      <TableCell className="font-bold text-primary">
-                        {workout.volume_total?.toLocaleString()} kg
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button 
-                              variant="ghost" 
-                              size="sm"
-                              className="opacity-0 group-hover:opacity-100 transition-opacity"
-                              onClick={() => handleReuseWorkout(workout)}
-                            >
-                              <Copy className="h-4 w-4 mr-2" />
-                              Repetir
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>Copiar este treino para hoje</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : (
-              <div className="text-center py-12 text-muted-foreground">
-                <Dumbbell className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>Nenhum treino registrado para este aluno.</p>
-                <Button 
-                  variant="link" 
-                  onClick={() => navigate('/parser')}
-                  className="mt-2 text-primary"
-                >
-                  Registrar primeiro treino
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+          <TabsContent value="parser" className="space-y-6 mt-0">
+            <PeriodParserExportSection
+              studentId={student.id}
+              studentName={student.nome}
+              periodLabel={periodLabel}
+              analytics={analytics}
+              onOpenInParser={(prefill) =>
+                navigate("/parser", { state: { prefillParser: prefill } })
+              }
+            />
+          </TabsContent>
+
+          <TabsContent value="pulse" className="space-y-6 mt-0">
+            <PulseAndAuditSection analytics={analytics} />
+          </TabsContent>
+
+          <TabsContent value="sessions" className="space-y-6 mt-0">
+            <SessionHistorySection
+              sessions={analytics.sessions}
+              originalWorkouts={workouts || []}
+              onRepeatWorkout={handleReuseWorkout}
+              onSelectSession={setSelectedSession}
+              onNewWorkout={() => navigate("/parser")}
+            />
+          </TabsContent>
+        </Tabs>
+
+        <SessionDetailDrawer
+          session={selectedSession}
+          originalWorkout={
+            selectedSession
+              ? (originalWorkoutById.get(selectedSession.id) ?? null)
+              : null
+          }
+          open={Boolean(selectedSession)}
+          onClose={() => setSelectedSession(null)}
+          onRepeatWorkout={handleReuseWorkout}
+        />
       </div>
     </div>
   );

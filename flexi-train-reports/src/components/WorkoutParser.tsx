@@ -10,6 +10,7 @@ import { createWorkout, updateWorkout } from "@/services/apiWorkouts";
 import { sendWorkoutImage } from "@/services/apiWhatsapp";
 import { formatDateDisplay } from "@/lib/utils";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
+import type { PrefillParserState } from "@/lib/studentPeriodExport";
 import {
   parseWorkoutTextModel,
   serializeWorkoutToText,
@@ -81,24 +82,50 @@ const WorkoutParser = () => {
   const targetNumber = selectedAluno?.whatsapp || selectedAluno?.telefone || "";
   const canSend = Boolean(selectedAluno && targetNumber);
 
-  // Hidratação síncrona em modo de edição vindo do Histórico
+  // Hidratação síncrona vinda do Histórico (edição/repetir) ou da extração por período do Aluno
   useEffect(() => {
-    const state = location.state as { editWorkout?: EditWorkoutState } | null;
-    if (!state?.editWorkout) return;
+    const state = location.state as {
+      editWorkout?: EditWorkoutState;
+      prefillParser?: PrefillParserState;
+    } | null;
 
-    const workout = state.editWorkout;
-    setEditingId(workout.id);
-    setSelectedAlunoId(workout.aluno_id);
-    setDataTreino(workout.data_treino);
-    setTipoTreino(workout.tipo_treino || "");
+    if (state?.editWorkout) {
+      const workout = state.editWorkout;
+      setEditingId(workout.id);
+      setSelectedAlunoId(workout.aluno_id);
+      setDataTreino(workout.data_treino);
+      setTipoTreino(workout.tipo_treino || "");
 
-    const text = serializeWorkoutToText(workout.exercises);
-    setWorkoutText(text);
+      const text = serializeWorkoutToText(workout.exercises);
+      setWorkoutText(text);
 
-    const parsed = parseWorkoutTextModel(text);
-    setParsedWorkout(parsed.exercises.length > 0 ? parsed : null);
+      const parsed = parseWorkoutTextModel(text);
+      setParsedWorkout(parsed.exercises.length > 0 ? parsed : null);
 
-    window.history.replaceState({}, document.title);
+      window.history.replaceState({}, document.title);
+      return;
+    }
+
+    if (state?.prefillParser) {
+      const prefill = state.prefillParser;
+      setEditingId(null);
+      setSelectedAlunoId(prefill.alunoId);
+      setDataTreino(prefill.dataTreino || formatLocalIsoDate(new Date()));
+      setTipoTreino(prefill.tipoTreino || "");
+      setWorkoutText(prefill.workoutText);
+
+      const parsed = parseWorkoutTextModel(prefill.workoutText);
+      setParsedWorkout(parsed.exercises.length > 0 ? parsed : null);
+
+      if (parsed.exercises.length > 0) {
+        toast({
+          title: "Parser do período carregado",
+          description: `${parsed.exercises.length} exercício(s) pronto(s) para revisão ou novo salvamento.`,
+        });
+      }
+
+      window.history.replaceState({}, document.title);
+    }
   }, [location.state]);
 
   const handleParseWorkout = () => {
