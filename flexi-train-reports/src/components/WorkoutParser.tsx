@@ -311,7 +311,7 @@ const WorkoutParser = () => {
   };
 
   return (
-    <div className="min-h-screen bg-subtle-gradient p-6">
+    <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">
       <WorkoutCardPreview
         id="hidden-blue-card"
         parsedWorkout={parsedWorkout}
@@ -319,13 +319,15 @@ const WorkoutParser = () => {
         date={formatDateDisplay(dataTreino)}
       />
 
-      <div className="max-w-6xl mx-auto space-y-8 animate-fade-in">
-        <div className="text-center space-y-4">
-          <h1 className="text-3xl md:text-4xl font-bold text-gradient flex items-center justify-center gap-3">
-            <Brain className="h-8 w-8 text-primary" />
+      <div className="max-w-6xl mx-auto space-y-6 animate-fade-in">
+        <div className="space-y-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
+              <Brain className="h-5 w-5" />
+            </span>
             Parser Inteligente de Treinos
           </h1>
-          <p className="text-lg text-muted-foreground">
+          <p className="text-sm sm:text-base text-muted-foreground">
             Transforme descrições em texto em relatórios estruturados automaticamente
           </p>
         </div>

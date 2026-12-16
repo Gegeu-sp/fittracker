@@ -25,6 +25,8 @@ import type {
   VolumeMetric,
 } from "@/lib/studentAnalytics";
 import { formatDateDisplay } from "@/lib/utils";
+import { useChartTheme } from "@/hooks/useChartTheme";
+import { ModernChartTooltip } from "@/components/charts/ChartTheme";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,13 +63,13 @@ function formatMetricNumber(value: number | null, metric: VolumeMetric): string 
 function getBadgeClasses(key: AcwrZoneStatus["key"]): string {
   switch (key) {
     case "low":
-      return "border-sky-500/40 bg-sky-500/15 text-sky-300";
+      return "border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300";
     case "ideal":
-      return "border-emerald-500/40 bg-emerald-500/15 text-emerald-300";
+      return "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
     case "warn":
-      return "border-amber-500/40 bg-amber-500/15 text-amber-300";
+      return "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300";
     case "risk":
-      return "border-rose-500/40 bg-rose-500/15 text-rose-300";
+      return "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300";
     default:
       return "border-border bg-muted text-muted-foreground";
   }
@@ -172,7 +174,7 @@ function AcwrGaugeCard({
             </text>
           </svg>
           <div className="text-center -mt-4">
-            <div className="text-3xl font-bold tracking-tight">
+            <div className="text-3xl font-bold tracking-tight metric-number">
               {status.value !== null ? status.value.toFixed(2) : "—"}
             </div>
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -182,22 +184,22 @@ function AcwrGaugeCard({
         </div>
 
         <div className="grid grid-cols-3 gap-2 w-full pt-1">
-          <div className="rounded-lg border border-border/60 bg-background/40 p-2 text-center">
-            <div className="text-sm font-bold">{sessionsCount}</div>
+          <div className="rounded-xl border border-border/70 bg-muted/40 p-2 text-center">
+            <div className="text-sm font-bold metric-number">{sessionsCount}</div>
             <div className="text-[10px] uppercase text-muted-foreground">
               Sessões
             </div>
           </div>
-          <div className="rounded-lg border border-border/60 bg-background/40 p-2 text-center">
-            <div className="text-sm font-bold">
+          <div className="rounded-xl border border-border/70 bg-muted/40 p-2 text-center">
+            <div className="text-sm font-bold metric-number">
               {avgDuration !== null ? `${avgDuration}m` : "—"}
             </div>
             <div className="text-[10px] uppercase text-muted-foreground">
               Duração real
             </div>
           </div>
-          <div className="rounded-lg border border-border/60 bg-background/40 p-2 text-center">
-            <div className="text-sm font-bold">
+          <div className="rounded-xl border border-border/70 bg-muted/40 p-2 text-center">
+            <div className="text-sm font-bold metric-number">
               {avgHr !== null ? `${avgHr}` : "—"}
             </div>
             <div className="text-[10px] uppercase text-muted-foreground">
@@ -220,6 +222,7 @@ export default function OverviewSection({
   config,
 }: OverviewSectionProps) {
   const [hiddenSeries, setHiddenSeries] = useState<Record<string, boolean>>({});
+  const { tokens: chartTokens } = useChartTheme();
   const metricLabel = getMetricLabel(config.metric);
   const metricUnit = getMetricUnit(config.metric);
   const { periodTotals, telemetrySummary } = analytics;
@@ -428,23 +431,29 @@ export default function OverviewSection({
                     data={chartData}
                     margin={{ top: 10, right: 16, left: 0, bottom: 0 }}
                   >
+                    <defs>
+                      <linearGradient id="overviewBarGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={chartTokens.primary} stopOpacity={0.55} />
+                        <stop offset="100%" stopColor={chartTokens.primary} stopOpacity={0.18} />
+                      </linearGradient>
+                    </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      opacity={0.12}
+                      stroke={chartTokens.gridStroke}
                     />
                     <XAxis
                       dataKey="displayDate"
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                       minTickGap={20}
                     />
                     <YAxis
                       yAxisId="left"
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                       tickFormatter={(v: number) =>
@@ -458,26 +467,23 @@ export default function OverviewSection({
                         yAxisId="right"
                         orientation="right"
                         domain={[0, 2.2]}
-                        stroke="#f59e0b"
-                        fontSize={11}
+                        stroke={chartTokens.warning}
+                        tick={{ fill: chartTokens.warning, fontSize: 11 }}
                         tickLine={false}
                         axisLine={false}
                       />
                     )}
                     <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px",
-                      }}
+                      cursor={{ fill: chartTokens.cursorFill }}
+                      content={<ModernChartTooltip />}
                     />
                     {!hiddenSeries.daily && (
                       <Bar
                         yAxisId="left"
                         dataKey="metricValue"
                         name={metricLabel}
-                        fill="hsl(var(--primary) / 0.35)"
-                        radius={[3, 3, 0, 0]}
+                        fill="url(#overviewBarGrad)"
+                        radius={[4, 4, 0, 0]}
                       />
                     )}
                     {!hiddenSeries.acute && (
@@ -486,7 +492,7 @@ export default function OverviewSection({
                         type="monotone"
                         dataKey="acuteRounded"
                         name={`MM ${config.acuteWindowDays}d`}
-                        stroke="hsl(var(--primary))"
+                        stroke={chartTokens.primary}
                         strokeWidth={2.5}
                         dot={false}
                         connectNulls={false}
@@ -498,7 +504,7 @@ export default function OverviewSection({
                         type="monotone"
                         dataKey="chronicRounded"
                         name={`MM ${config.chronicWindowDays}d`}
-                        stroke="#38bdf8"
+                        stroke={chartTokens.secondary}
                         strokeWidth={2}
                         strokeDasharray="5 4"
                         dot={false}
@@ -511,7 +517,7 @@ export default function OverviewSection({
                         type="monotone"
                         dataKey="acwrRounded"
                         name="ACWR"
-                        stroke="#f59e0b"
+                        stroke={chartTokens.warning}
                         strokeWidth={1.8}
                         dot={false}
                         connectNulls={false}
@@ -551,14 +557,14 @@ export default function OverviewSection({
               return (
                 <div
                   key={item.id}
-                  className={`flex items-start gap-2.5 rounded-lg border border-border/60 border-l-4 ${toneClass} bg-background/40 p-3 text-xs leading-relaxed`}
+                  className={`flex items-start gap-2.5 rounded-xl border border-border/70 border-l-4 ${toneClass} bg-muted/35 p-3 text-xs leading-relaxed`}
                 >
                   {item.tone === "ok" ? (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   ) : item.tone === "warn" || item.tone === "danger" ? (
-                    <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                    <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   ) : (
-                    <Info className="h-4 w-4 text-sky-400 shrink-0 mt-0.5" />
+                    <Info className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
                   )}
                   <span className="text-muted-foreground">
                     <TrendingUp className="hidden" />

@@ -119,13 +119,13 @@ export default {
         "pulse-glow": "pulseGlow 2s ease-in-out infinite",
       },
       boxShadow: {
-        "fitness-glow": "0 0 30px hsl(var(--fitness-orange) / 0.4)",
-        "card-shadow": "0 4px 20px hsl(0 0% 0% / 0.4)",
+        "fitness-glow": "var(--shadow-glow)",
+        "card-shadow": "var(--shadow-card)",
       },
       backgroundImage: {
-        "fitness-gradient": "linear-gradient(135deg, hsl(var(--fitness-orange)), hsl(var(--fitness-orange-light)))",
-        "card-gradient": "linear-gradient(145deg, hsl(var(--card)), hsl(var(--card-accent)))",
-        "subtle-gradient": "linear-gradient(180deg, hsl(var(--background)), hsl(0 0% 2%))",
+        "fitness-gradient": "var(--gradient-primary)",
+        "card-gradient": "var(--gradient-card)",
+        "subtle-gradient": "var(--gradient-subtle)",
       },
     },
   },

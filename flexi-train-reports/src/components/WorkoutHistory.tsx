@@ -121,7 +121,7 @@ const WorkoutHistory = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-subtle-gradient p-6">
+      <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">
         <div className="max-w-7xl mx-auto">
           <div className="text-center py-12">
             <Activity className="h-12 w-12 mx-auto animate-spin mb-4 text-primary" />
@@ -133,21 +133,23 @@ const WorkoutHistory = () => {
   }
 
   return (
-    <div className="min-h-screen bg-subtle-gradient p-6">
+    <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">
       <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
         {/* Header */}
-        <div className="text-center space-y-4">
-          <h1 className="text-3xl md:text-4xl font-bold text-gradient flex items-center justify-center gap-3">
-            <Calendar className="h-8 w-8 text-primary" />
+        <div className="space-y-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
+              <Calendar className="h-5 w-5" />
+            </span>
             Histórico de Treinos
           </h1>
-          <p className="text-lg text-muted-foreground">
+          <p className="text-sm sm:text-base text-muted-foreground">
             Visualize e gerencie todos os treinos registrados no sistema
           </p>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
           <Card className="card-fitness">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -155,7 +157,7 @@ const WorkoutHistory = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-primary">{workouts.length}</div>
+              <div className="text-2xl font-bold text-primary metric-number">{workouts.length}</div>
             </CardContent>
           </Card>
 
@@ -166,7 +168,7 @@ const WorkoutHistory = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-primary">
+              <div className="text-2xl font-bold text-primary metric-number">
                 {workouts.reduce((sum, w) => sum + Number(w.volume_total), 0).toFixed(1)}
               </div>
             </CardContent>
@@ -179,7 +181,7 @@ const WorkoutHistory = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-primary">
+              <div className="text-2xl font-bold text-primary metric-number">
                 {workouts.reduce((sum, w) => sum + w.total_exercicios, 0)}
               </div>
             </CardContent>

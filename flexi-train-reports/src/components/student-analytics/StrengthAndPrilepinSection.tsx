@@ -19,6 +19,8 @@ import {
   type StudentAnalyticsResult,
 } from "@/lib/studentAnalytics";
 import { formatDateDisplay } from "@/lib/utils";
+import { useChartTheme } from "@/hooks/useChartTheme";
+import { ModernChartTooltip } from "@/components/charts/ChartTheme";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -59,6 +61,7 @@ export default function StrengthAndPrilepinSection({
   config,
   onConfigChange,
 }: StrengthAndPrilepinSectionProps) {
+  const { tokens: chartTokens } = useChartTheme();
   const availableSummaries = analytics.strengthSummaries;
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState<string>("");
@@ -222,28 +225,24 @@ export default function StrengthAndPrilepinSection({
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      opacity={0.12}
+                      stroke={chartTokens.gridStroke}
                     />
                     <XAxis
                       dataKey="weekLabel"
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                     />
                     <YAxis
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                       domain={["auto", "auto"]}
                     />
                     <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px",
-                      }}
+                      content={<ModernChartTooltip />}
                     />
                     {availableSummaries
                       .filter((s) => selectedKeys.includes(s.exerciseKey))
@@ -300,18 +299,18 @@ export default function StrengthAndPrilepinSection({
                             </div>
                           )}
                         </TableCell>
-                        <TableCell className="text-right text-xs">
+                        <TableCell className="text-right text-xs metric-number">
                           {item.initial1Rm.toFixed(1)}
                         </TableCell>
-                        <TableCell className="text-right text-xs font-semibold text-primary">
+                        <TableCell className="text-right text-xs font-semibold text-primary metric-number">
                           {item.current1Rm.toFixed(1)}
                         </TableCell>
                         <TableCell
-                          className={`text-right text-xs font-medium ${
+                          className={`text-right text-xs font-medium metric-number ${
                             item.deltaPercent > 0
-                              ? "text-emerald-400"
+                              ? "text-emerald-600 dark:text-emerald-400"
                               : item.deltaPercent < 0
-                                ? "text-rose-400"
+                                ? "text-rose-600 dark:text-rose-400"
                                 : "text-muted-foreground"
                           }`}
                         >
@@ -360,12 +359,12 @@ export default function StrengthAndPrilepinSection({
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      opacity={0.12}
+                      stroke={chartTokens.gridStroke}
                     />
                     <XAxis
                       dataKey="name"
-                      stroke="#888888"
-                      fontSize={10}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 10 }}
                       tickLine={false}
                       axisLine={false}
                       interval={0}
@@ -374,8 +373,8 @@ export default function StrengthAndPrilepinSection({
                     />
                     <YAxis
                       yAxisId="left"
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                     />
@@ -384,24 +383,21 @@ export default function StrengthAndPrilepinSection({
                       orientation="right"
                       domain={[0, 100]}
                       stroke="#ec4899"
-                      fontSize={11}
+                      tick={{ fill: "#ec4899", fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                       tickFormatter={(v: number) => `${v}%`}
                     />
                     <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px",
-                      }}
+                      cursor={{ fill: chartTokens.cursorFill }}
+                      content={<ModernChartTooltip />}
                     />
                     <Bar
                       yAxisId="left"
                       dataKey="value"
                       name="Estímulo"
-                      fill="hsl(var(--primary))"
-                      radius={[4, 4, 0, 0]}
+                      fill={chartTokens.primary}
+                      radius={[5, 5, 0, 0]}
                     />
                     <Line
                       yAxisId="right"
@@ -445,12 +441,12 @@ export default function StrengthAndPrilepinSection({
                     <CartesianGrid
                       strokeDasharray="3 3"
                       horizontal={false}
-                      opacity={0.12}
+                      stroke={chartTokens.gridStroke}
                     />
                     <XAxis
                       type="number"
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                     />
@@ -458,23 +454,20 @@ export default function StrengthAndPrilepinSection({
                       type="category"
                       dataKey="name"
                       width={130}
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                     />
                     <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px",
-                      }}
+                      cursor={{ fill: chartTokens.cursorFill }}
+                      content={<ModernChartTooltip />}
                     />
                     <Bar
                       dataKey="value"
                       name="Volume"
-                      fill="hsl(var(--primary))"
-                      radius={[0, 4, 4, 0]}
+                      fill={chartTokens.primary}
+                      radius={[0, 5, 5, 0]}
                     />
                   </BarChart>
                 </ResponsiveContainer>

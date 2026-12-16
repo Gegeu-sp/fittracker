@@ -70,11 +70,11 @@ const WorkoutResultPanel = ({
               </div>
             </div>
 
-            <div className="bg-fitness-gradient p-4 rounded-lg text-center tabular-nums">
-              <div className="text-3xl font-bold text-black">
+            <div className="bg-fitness-gradient p-4 rounded-xl text-center tabular-nums shadow-sm">
+              <div className="text-3xl font-bold text-primary-foreground">
                 {parsedWorkout.totalVolume.toFixed(1)} kg
               </div>
-              <div className="text-sm text-black/80">Volume Total</div>
+              <div className="text-sm font-medium text-primary-foreground/85">Volume Total</div>
             </div>
 
             {/* Exercises List & Action Bar */}
@@ -91,9 +91,9 @@ const WorkoutResultPanel = ({
                       variant="outline"
                       className={
                         usingWhatsapp
-                          ? "border-green-300 text-green-700"
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                           : fallbackTelefone
-                            ? "border-amber-300 text-amber-700"
+                            ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
                             : "border-destructive/30 text-destructive"
                       }
                     >

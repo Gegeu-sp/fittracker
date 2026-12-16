@@ -145,22 +145,24 @@ const StudentList = () => {
   };
 
   return (
-    <div className="min-h-screen bg-subtle-gradient p-6">
-      <div className="max-w-7xl mx-auto space-y-8 animate-fade-in">
+    <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">
+      <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h1 className="text-3xl md:text-4xl font-bold text-gradient flex items-center gap-3">
-              <Users className="h-8 w-8 text-primary" />
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                <Users className="h-5 w-5" />
+              </span>
               Gerenciar Alunos
             </h1>
-            <p className="text-lg text-muted-foreground mt-2">
+            <p className="text-sm sm:text-base text-muted-foreground mt-1 metric-number">
               {loading ? "Carregando..." : `${filteredStudents.length} alunos encontrados`}
             </p>
           </div>
-          
-          <Button 
-            className="btn-fitness"
+
+          <Button
+            className="btn-fitness px-5 py-2.5"
             onClick={handleCreateStudent}
           >
             <Plus className="h-4 w-4 mr-2" />
@@ -170,7 +172,7 @@ const StudentList = () => {
 
         {/* Search */}
         <Card className="card-fitness">
-          <CardContent className="p-6">
+          <CardContent className="p-4 sm:p-5">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <Input
@@ -213,9 +215,9 @@ const StudentList = () => {
         {!loading && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredStudents.map((aluno) => (
-              <Card 
-                key={aluno.id} 
-                className="card-fitness hover-glow group cursor-pointer transition-all hover:scale-[1.02]"
+              <Card
+                key={aluno.id}
+                className="card-fitness hover-glow group cursor-pointer transition-all hover:-translate-y-0.5"
                 onClick={() => navigate(`/students/${aluno.id}`)}
               >
                 <CardHeader className="pb-4">

@@ -99,7 +99,7 @@ const WorkoutReports = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-subtle-gradient p-6">
+      <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">
         <div className="max-w-7xl mx-auto">
           <div className="text-center py-12">
             <Activity className="h-12 w-12 mx-auto animate-spin mb-4 text-primary" />
@@ -111,15 +111,17 @@ const WorkoutReports = () => {
   }
 
   return (
-    <div className="min-h-screen bg-subtle-gradient p-6">
+    <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">
       <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
         {/* Header */}
-        <div className="text-center space-y-4">
-          <h1 className="text-3xl md:text-4xl font-bold text-gradient flex items-center justify-center gap-3">
-            <BarChart3 className="h-8 w-8 text-primary" />
+        <div className="space-y-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
+              <BarChart3 className="h-5 w-5" />
+            </span>
             Relatórios de Performance
           </h1>
-          <p className="text-lg text-muted-foreground">
+          <p className="text-sm sm:text-base text-muted-foreground">
             Análise detalhada do desempenho dos treinos e alunos
           </p>
         </div>
@@ -155,7 +157,7 @@ const WorkoutReports = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-primary">{totalWorkouts}</div>
+              <div className="text-3xl font-bold text-primary metric-number">{totalWorkouts}</div>
               <p className="text-xs text-muted-foreground mt-1">
                 nos últimos {selectedPeriod} dias
               </p>
@@ -170,8 +172,8 @@ const WorkoutReports = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-primary">{totalVolume.toFixed(1)} kg</div>
-              <p className="text-xs text-muted-foreground mt-1">
+              <div className="text-3xl font-bold text-primary metric-number">{totalVolume.toFixed(1)} kg</div>
+              <p className="text-xs text-muted-foreground mt-1 metric-number">
                 Média: {avgVolumePerWorkout.toFixed(1)} kg/treino
               </p>
             </CardContent>
@@ -185,7 +187,7 @@ const WorkoutReports = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-primary">{totalExercises}</div>
+              <div className="text-3xl font-bold text-primary metric-number">{totalExercises}</div>
               <p className="text-xs text-muted-foreground mt-1">
                 {totalSets} séries totais
               </p>

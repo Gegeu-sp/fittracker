@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import ThemeToggle from "@/components/ThemeToggle";
 
 interface ResetPasswordProps {
   onRequestNewLink: (errorMessage?: string) => void;
@@ -74,10 +75,10 @@ const ResetPassword = ({
 
   if (authLoading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-[#0a0a0a] text-white">
-        <div className="animate-pulse flex flex-col items-center gap-4">
-          <div className="h-12 w-12 rounded-full border-4 border-[#ff8c00] border-t-transparent animate-spin" />
-          <p className="text-sm text-gray-400 font-montserrat">
+      <div className="flex h-screen w-full items-center justify-center bg-subtle-gradient text-foreground">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-11 w-11 rounded-full border-4 border-primary border-t-transparent animate-spin" />
+          <p className="text-sm font-medium text-muted-foreground font-montserrat">
             Validando link de recuperação...
           </p>
         </div>
@@ -88,16 +89,19 @@ const ResetPassword = ({
   const isInvalidOrExpired = linkError.hasError || !session;
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-background p-4 relative overflow-hidden">
-      <div className="absolute top-[-20%] right-[-10%] w-[600px] h-[600px] rounded-full bg-fitness-orange/10 blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-[-20%] left-[-10%] w-[500px] h-[500px] rounded-full bg-blue-500/10 blur-[100px] pointer-events-none" />
+    <div className="min-h-screen w-full flex items-center justify-center bg-subtle-gradient p-4 relative overflow-hidden">
+      <div className="absolute top-4 right-4 z-20">
+        <ThemeToggle variant="compact" align="end" />
+      </div>
+      <div className="absolute top-[-20%] right-[-10%] w-[520px] h-[520px] rounded-full bg-primary/10 blur-[110px] pointer-events-none" />
+      <div className="absolute bottom-[-20%] left-[-10%] w-[440px] h-[440px] rounded-full bg-sky-500/10 blur-[110px] pointer-events-none" />
 
-      <Card className="w-full max-w-md border-fitness-orange/20 shadow-fitness-glow bg-card/80 backdrop-blur-sm relative z-10">
+      <Card className="w-full max-w-md border-border/80 shadow-card bg-card/90 backdrop-blur-md relative z-10">
         <CardHeader className="space-y-1 flex flex-col items-center text-center pb-2">
-          <div className="w-16 h-16 rounded-full bg-fitness-orange/20 flex items-center justify-center mb-4 ring-2 ring-fitness-orange/50">
-            <KeyRound className="w-8 h-8 text-fitness-orange" />
+          <div className="w-14 h-14 rounded-2xl bg-primary/15 flex items-center justify-center mb-3 ring-1 ring-primary/35">
+            <KeyRound className="w-7 h-7 text-primary" />
           </div>
-          <CardTitle className="text-2xl font-bold tracking-tight text-white">
+          <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
             {isInvalidOrExpired ? "Link inválido ou expirado" : "Nova Senha"}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
@@ -125,7 +129,7 @@ const ResetPassword = ({
                   linkError.hasError ? linkError.message : undefined,
                 )
               }
-              className="w-full bg-fitness-orange hover:bg-fitness-orange-light text-black font-bold"
+              className="w-full btn-fitness font-semibold"
             >
               Solicitar novo link
             </Button>
@@ -194,7 +198,7 @@ const ResetPassword = ({
             <CardFooter className="flex flex-col gap-3">
               <Button
                 type="submit"
-                className="w-full bg-fitness-orange hover:bg-fitness-orange-light text-black font-bold transition-all duration-300 shadow-[0_0_20px_rgba(255,140,0,0.3)] hover:shadow-[0_0_30px_rgba(255,140,0,0.5)]"
+                className="w-full btn-fitness font-semibold"
                 disabled={submitting}
               >
                 {submitting ? "Salvando..." : "Salvar nova senha"}

@@ -20,6 +20,8 @@ import {
   type MuscleGroup,
   type StudentAnalyticsResult,
 } from "@/lib/studentAnalytics";
+import { useChartTheme } from "@/hooks/useChartTheme";
+import { ModernChartTooltip } from "@/components/charts/ChartTheme";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -39,6 +41,7 @@ export default function LoadDistributionSection({
   config,
 }: LoadDistributionSectionProps) {
   const { mev, mav, mrv } = config.weeklySetTargets;
+  const { tokens: chartTokens } = useChartTheme();
 
   const acwrData = analytics.dailySeries.map((d) => ({
     displayDate: d.displayDate,
@@ -96,56 +99,52 @@ export default function LoadDistributionSection({
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      opacity={0.12}
+                      stroke={chartTokens.gridStroke}
                     />
                     <ReferenceArea
                       y1={0}
                       y2={0.8}
-                      fill="rgba(56, 189, 248, 0.08)"
+                      fill={chartTokens.acwrZones.low}
                     />
                     <ReferenceArea
                       y1={0.8}
                       y2={1.3}
-                      fill="rgba(16, 185, 129, 0.10)"
+                      fill={chartTokens.acwrZones.optimal}
                     />
                     <ReferenceArea
                       y1={1.3}
                       y2={1.5}
-                      fill="rgba(245, 158, 11, 0.10)"
+                      fill={chartTokens.acwrZones.caution}
                     />
                     <ReferenceArea
                       y1={1.5}
                       y2={2.2}
-                      fill="rgba(244, 63, 94, 0.10)"
+                      fill={chartTokens.acwrZones.risk}
                     />
                     <XAxis
                       dataKey="displayDate"
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                       minTickGap={20}
                     />
                     <YAxis
                       domain={[0, 2.2]}
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                     />
                     <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px",
-                      }}
+                      content={<ModernChartTooltip />}
                     />
                     <Line
                       type="monotone"
                       dataKey="acwr"
                       name="ACWR"
-                      stroke="#f59e0b"
-                      strokeWidth={2.2}
+                      stroke={chartTokens.warning}
+                      strokeWidth={2.4}
                       dot={false}
                       connectNulls={false}
                     />
@@ -161,27 +160,27 @@ export default function LoadDistributionSection({
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className="flex items-center justify-between rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-xs">
-                <span className="text-sky-300">Destreino</span>
-                <Badge variant="outline">
+              <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3 py-2 text-xs">
+                <span className="font-medium text-sky-600 dark:text-sky-300">Destreino</span>
+                <Badge variant="outline" className="metric-number">
                   {analytics.acwrZoneDayCounts.low}d
                 </Badge>
               </div>
-              <div className="flex items-center justify-between rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-xs">
-                <span className="text-emerald-300">Zona ideal</span>
-                <Badge variant="outline">
+              <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3 py-2 text-xs">
+                <span className="font-medium text-emerald-600 dark:text-emerald-300">Zona ideal</span>
+                <Badge variant="outline" className="metric-number">
                   {analytics.acwrZoneDayCounts.ideal}d
                 </Badge>
               </div>
-              <div className="flex items-center justify-between rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-xs">
-                <span className="text-amber-300">Alerta</span>
-                <Badge variant="outline">
+              <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3 py-2 text-xs">
+                <span className="font-medium text-amber-600 dark:text-amber-300">Alerta</span>
+                <Badge variant="outline" className="metric-number">
                   {analytics.acwrZoneDayCounts.warn}d
                 </Badge>
               </div>
-              <div className="flex items-center justify-between rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-xs">
-                <span className="text-rose-300">Pico risco</span>
-                <Badge variant="outline">
+              <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/40 px-3 py-2 text-xs">
+                <span className="font-medium text-rose-600 dark:text-rose-300">Pico risco</span>
+                <Badge variant="outline" className="metric-number">
                   {analytics.acwrZoneDayCounts.risk}d
                 </Badge>
               </div>
@@ -269,27 +268,24 @@ export default function LoadDistributionSection({
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      opacity={0.12}
+                      stroke={chartTokens.gridStroke}
                     />
                     <XAxis
                       dataKey="weekLabel"
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                     />
                     <YAxis
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                     />
                     <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px",
-                      }}
+                      cursor={{ fill: chartTokens.cursorFill }}
+                      content={<ModernChartTooltip />}
                     />
                     {displayGroups.map((group) => (
                       <Bar
@@ -332,49 +328,45 @@ export default function LoadDistributionSection({
                       <linearGradient id="cumGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop
                           offset="5%"
-                          stopColor="hsl(var(--primary))"
-                          stopOpacity={0.35}
+                          stopColor={chartTokens.primary}
+                          stopOpacity={0.38}
                         />
                         <stop
                           offset="95%"
-                          stopColor="hsl(var(--primary))"
-                          stopOpacity={0}
+                          stopColor={chartTokens.primary}
+                          stopOpacity={0.02}
                         />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      opacity={0.12}
+                      stroke={chartTokens.gridStroke}
                     />
                     <XAxis
                       dataKey="displayDate"
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                       minTickGap={20}
                     />
                     <YAxis
-                      stroke="#888888"
-                      fontSize={11}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                     />
                     <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px",
-                      }}
+                      content={<ModernChartTooltip />}
                     />
                     <Area
                       type="monotone"
                       dataKey="cumulative"
                       name="Acumulado"
-                      stroke="hsl(var(--primary))"
+                      stroke={chartTokens.primary}
                       fill="url(#cumGrad)"
-                      strokeWidth={2}
+                      strokeWidth={2.2}
                     />
                   </AreaChart>
                 </ResponsiveContainer>

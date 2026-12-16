@@ -1,27 +1,30 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  Tooltip, 
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
   ResponsiveContainer,
-  CartesianGrid 
+  CartesianGrid
 } from "recharts";
-import { 
-  Users, 
-  Dumbbell, 
-  TrendingUp, 
+import {
+  Users,
+  Dumbbell,
+  TrendingUp,
   Calendar,
   Plus,
   Activity,
   Target,
   Award,
-  BarChart3
+  BarChart3,
+  Timer,
+  Sparkles,
+  ArrowUpRight
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { getWorkouts } from "@/services/apiWorkouts";
@@ -29,6 +32,8 @@ import { useNavigate } from "react-router-dom";
 import { formatDateDisplay, safeAvatarSrc } from "@/lib/utils";
 import { buildWeeklyVolumeSeries } from "@/lib/weeklyVolume";
 import { useMetrics } from "@/hooks/useMetrics";
+import { useChartTheme } from "@/hooks/useChartTheme";
+import { ModernChartTooltip } from "@/components/charts/ChartTheme";
 
 interface RecentActivity {
   id: string;
@@ -42,6 +47,7 @@ interface RecentActivity {
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  const { tokens: chartTokens } = useChartTheme();
 
   // Use unified metrics hook
   const { 
@@ -101,35 +107,57 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-subtle-gradient p-6 animate-fade-in">
-      <div className="max-w-7xl mx-auto space-y-8">
-        {/* Header */}
-        <div className="text-center space-y-4">
-          <h1 className="text-4xl md:text-5xl font-bold text-gradient">
-            FitTracker Pro
-          </h1>
-          <p className="text-lg text-muted-foreground">
-            Sistema de Relatórios para Personal Trainers
-          </p>
-          <div className="bg-card-gradient p-4 rounded-lg border border-primary/20">
-            <p className="text-primary font-medium italic">"{dailyQuote}"</p>
+    <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6 animate-fade-in">
+      <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
+        {/* Hero / Header */}
+        <div className="flex flex-col gap-4 rounded-2xl border border-border/75 bg-card/85 p-5 sm:p-6 shadow-card lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Painel do Personal Trainer</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              Bem-vindo ao <span className="text-gradient">FitTracker Pro</span>
+            </h1>
+            <p className="text-sm text-muted-foreground italic max-w-2xl">
+              &ldquo;{dailyQuote}&rdquo;
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="outline"
+              onClick={() => handleQuickAction('sessão ao vivo', '/session')}
+              className="rounded-xl border-border/80 bg-background/60 hover:bg-muted"
+            >
+              <Timer className="mr-2 h-4 w-4 text-primary" />
+              Sessão ao Vivo
+            </Button>
+            <Button
+              onClick={() => handleQuickAction('parser de treino', '/parser')}
+              className="btn-fitness px-5 py-2.5"
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Novo Treino
+            </Button>
           </div>
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
           <Card className="card-fitness hover-glow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
                 Alunos Ativos
               </CardTitle>
-              <Users className="h-5 w-5 text-primary" />
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/12 text-primary">
+                <Users className="h-4 w-4" />
+              </span>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-foreground">
+              <div className="text-3xl font-bold text-foreground metric-number">
                 {loading ? "..." : activeStudents}
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground mt-1">
                 Total de {totalStudents} cadastrados
               </p>
             </CardContent>
@@ -140,30 +168,34 @@ const Dashboard = () => {
               <CardTitle className="text-sm font-medium text-muted-foreground">
                 Volume Esta Semana (kg)
               </CardTitle>
-              <Target className="h-5 w-5 text-primary" />
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+                <Target className="h-4 w-4" />
+              </span>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-foreground">
-                {loading ? "..." : totalVolumeThisWeek.toLocaleString()}
+              <div className="text-3xl font-bold text-foreground metric-number">
+                {loading ? "..." : totalVolumeThisWeek.toLocaleString('pt-BR')}
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground mt-1">
                 {weeklyWorkouts} treinos realizados
               </p>
             </CardContent>
           </Card>
 
-          <Card className="card-fitness hover-glow">
+          <Card className="card-fitness hover-glow sm:col-span-2 lg:col-span-1">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
                 Progresso Mensal
               </CardTitle>
-              <TrendingUp className="h-5 w-5 text-primary" />
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                <TrendingUp className="h-4 w-4" />
+              </span>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-foreground">
+              <div className="text-3xl font-bold text-foreground metric-number">
                 {loading ? "..." : (monthlyGrowth > 0 ? `+${monthlyGrowth}%` : `${monthlyGrowth}%`)}
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground mt-1">
                 Em relação à semana anterior
               </p>
             </CardContent>
@@ -173,62 +205,85 @@ const Dashboard = () => {
         {/* Performance Overview */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <Card className="card-fitness lg:col-span-2">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 text-primary" />
-                Performance Semanal
-              </CardTitle>
+            <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <BarChart3 className="h-5 w-5 text-primary" />
+                  Performance Semanal
+                </CardTitle>
+                <CardDescription>
+                  Volume total movimentado (kg) ao longo dos últimos dias
+                </CardDescription>
+              </div>
             </CardHeader>
-            <CardContent>
-              <div className="h-[250px] w-full mb-6">
+            <CardContent className="pt-2">
+              <div className="h-[260px] w-full mb-6">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={weeklyVolumeData}>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.1} vertical={false} />
-                    <XAxis 
-                      dataKey="name" 
-                      fontSize={12} 
-                      tickLine={false} 
-                      axisLine={false} 
+                  <BarChart data={weeklyVolumeData} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="dashboardVolumeGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={chartTokens.primary} stopOpacity={0.95} />
+                        <stop offset="100%" stopColor={chartTokens.primary} stopOpacity={0.35} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke={chartTokens.gridStroke}
+                      vertical={false}
                     />
-                    <YAxis 
-                      fontSize={12} 
-                      tickLine={false} 
+                    <XAxis
+                      dataKey="name"
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 12 }}
+                      tickLine={false}
                       axisLine={false}
-                      tickFormatter={(value) => value >= 1000 ? `${(value / 1000).toFixed(0)}k` : value} 
                     />
-                    <Tooltip 
-                      cursor={{ fill: 'rgba(255, 255, 255, 0.05)' }}
-                      contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px' }}
-                      itemStyle={{ color: 'hsl(var(--foreground))' }}
-                      formatter={(value: number) => [`${value.toLocaleString()} kg`, 'Volume']}
+                    <YAxis
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={(value) => value >= 1000 ? `${(value / 1000).toFixed(0)}k` : String(value)}
                     />
-                    <Bar 
-                      dataKey="volume" 
-                      fill="hsl(var(--primary))" 
-                      radius={[4, 4, 0, 0]} 
+                    <Tooltip
+                      cursor={{ fill: chartTokens.cursorFill }}
+                      content={
+                        <ModernChartTooltip
+                          valueFormatter={(value) =>
+                            `${Number(value).toLocaleString('pt-BR')} kg`
+                          }
+                        />
+                      }
+                    />
+                    <Bar
+                      dataKey="volume"
+                      name="Volume"
+                      fill="url(#dashboardVolumeGradient)"
+                      radius={[8, 8, 0, 0]}
+                      maxBarSize={46}
                     />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="text-center p-4 bg-secondary/20 rounded-lg">
-                  <div className="text-2xl font-bold text-primary">{totalStudents}</div>
-                  <div className="text-sm text-muted-foreground">Alunos</div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="text-center p-3.5 bg-muted/45 border border-border/60 rounded-xl">
+                  <div className="text-2xl font-bold text-primary metric-number">{totalStudents}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">Alunos</div>
                 </div>
-                <div className="text-center p-4 bg-secondary/20 rounded-lg">
-                  <div className="text-2xl font-bold text-primary">{workouts.length}</div>
-                  <div className="text-sm text-muted-foreground">Treinos</div>
+                <div className="text-center p-3.5 bg-muted/45 border border-border/60 rounded-xl">
+                  <div className="text-2xl font-bold text-primary metric-number">{workouts.length}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">Treinos</div>
                 </div>
-                <div className="text-center p-4 bg-secondary/20 rounded-lg">
-                  <div className="text-2xl font-bold text-primary">{totalExercises}</div>
-                  <div className="text-sm text-muted-foreground">Exercícios</div>
+                <div className="text-center p-3.5 bg-muted/45 border border-border/60 rounded-xl">
+                  <div className="text-2xl font-bold text-primary metric-number">{totalExercises}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">Exercícios</div>
                 </div>
-                <div className="text-center p-4 bg-secondary/20 rounded-lg">
-                  <div className="text-2xl font-bold text-primary">
+                <div className="text-center p-3.5 bg-muted/45 border border-border/60 rounded-xl">
+                  <div className="text-2xl font-bold text-primary metric-number">
                     {Math.round(totalVolume / 1000)}k
                   </div>
-                  <div className="text-sm text-muted-foreground">Total (kg)</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">Total (kg)</div>
                 </div>
               </div>
             </CardContent>
@@ -270,35 +325,64 @@ const Dashboard = () => {
 
         {/* Quick Actions */}
         <Card className="card-fitness">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-lg">
               <Activity className="h-5 w-5 text-primary" />
               Ações Rápidas
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Button 
-                className="btn-fitness h-16 flex-col gap-2"
+              <button
+                type="button"
                 onClick={() => handleQuickAction('cadastro de aluno', '/students')}
+                className="group flex items-center justify-between rounded-xl border border-border/75 bg-muted/35 p-4 text-left transition-all hover:border-primary/40 hover:bg-primary/5"
               >
-                <Plus className="h-5 w-5" />
-                Novo Aluno
-              </Button>
-              <Button 
-                className="btn-fitness h-16 flex-col gap-2"
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                    <Plus className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <div className="font-semibold text-foreground">Novo Aluno</div>
+                    <div className="text-xs text-muted-foreground">Cadastrar e gerenciar</div>
+                  </div>
+                </div>
+                <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => handleQuickAction('parser de treino', '/parser')}
+                className="group flex items-center justify-between rounded-xl border border-border/75 bg-muted/35 p-4 text-left transition-all hover:border-primary/40 hover:bg-primary/5"
               >
-                <Dumbbell className="h-5 w-5" />
-                Parser Treino
-              </Button>
-              <Button 
-                className="btn-fitness h-16 flex-col gap-2"
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                    <Dumbbell className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <div className="font-semibold text-foreground">Parser de Treino</div>
+                    <div className="text-xs text-muted-foreground">Estruturar e calcular carga</div>
+                  </div>
+                </div>
+                <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => handleQuickAction('histórico de treinos', '/workouts')}
+                className="group flex items-center justify-between rounded-xl border border-border/75 bg-muted/35 p-4 text-left transition-all hover:border-primary/40 hover:bg-primary/5"
               >
-                <Award className="h-5 w-5" />
-                Ver Histórico
-              </Button>
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                    <Award className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <div className="font-semibold text-foreground">Ver Histórico</div>
+                    <div className="text-xs text-muted-foreground">Sessões e edições salvas</div>
+                  </div>
+                </div>
+                <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
+              </button>
             </div>
           </CardContent>
         </Card>

@@ -89,10 +89,10 @@ const AppSidebar = () => {
 
   const getNavClasses = (path: string) => {
     const baseClasses =
-      "flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 hover:bg-sidebar-accent w-full group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:py-0 group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:w-9";
+      "flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-200 hover:bg-sidebar-accent w-full group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:py-0 group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:w-9";
     const activeClasses = isActive(path)
-      ? "bg-fitness-gradient text-black font-semibold shadow-fitness-glow hover:text-black"
-      : "text-sidebar-foreground hover:text-sidebar-accent-foreground";
+      ? "bg-primary/15 text-primary font-semibold border border-primary/25 shadow-sm hover:bg-primary/20 hover:text-primary"
+      : "text-sidebar-foreground/85 hover:text-sidebar-accent-foreground border border-transparent";
 
     return `${baseClasses} ${activeClasses}`;
   };
@@ -108,8 +108,8 @@ const AppSidebar = () => {
       {/* Header */}
       <SidebarHeader className="p-4 border-b border-sidebar-border group-data-[collapsible=icon]:p-2">
         <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
-          <div className="p-2 bg-fitness-gradient rounded-lg shrink-0">
-            <Dumbbell className="h-5 w-5 text-black" />
+          <div className="p-2 bg-fitness-gradient rounded-xl shadow-sm shrink-0">
+            <Dumbbell className="h-5 w-5 text-primary-foreground" />
           </div>
           <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
             <h2 className="text-lg font-bold text-sidebar-foreground truncate">FitTracker</h2>
@@ -150,7 +150,7 @@ const AppSidebar = () => {
                           </div>
                         </div>
                         {active && (
-                          <div className="w-2 h-2 bg-black rounded-full animate-pulse flex-shrink-0 group-data-[collapsible=icon]:hidden" />
+                          <div className="w-2 h-2 bg-primary rounded-full flex-shrink-0 group-data-[collapsible=icon]:hidden" />
                         )}
                       </NavLink>
                     </SidebarMenuButton>
@@ -175,32 +175,32 @@ const AppSidebar = () => {
                     Alunos Ativos
                   </span>
                 </div>
-                <div className="text-xl font-bold text-primary">
+                <div className="text-xl font-bold text-primary metric-number">
                   {loading ? "..." : activeStudents}
                 </div>
               </div>
 
-              <div className="bg-sidebar-accent/20 p-3 rounded-lg border border-sidebar-border">
+              <div className="bg-sidebar-accent/35 p-3 rounded-xl border border-sidebar-border">
                 <div className="flex items-center gap-2 mb-1">
                   <Target className="h-4 w-4 text-primary flex-shrink-0" />
                   <span className="text-sm font-medium text-sidebar-foreground min-w-0 truncate">
                     Esta Semana
                   </span>
                 </div>
-                <div className="text-xl font-bold text-primary">
+                <div className="text-xl font-bold text-primary metric-number">
                   {loading ? "..." : weeklyWorkouts}
                 </div>
                 <div className="text-xs text-sidebar-foreground/60">treinos</div>
               </div>
 
-              <div className="bg-sidebar-accent/20 p-3 rounded-lg border border-sidebar-border">
+              <div className="bg-sidebar-accent/35 p-3 rounded-xl border border-sidebar-border">
                 <div className="flex items-center gap-2 mb-1">
                   <TrendingUp className="h-4 w-4 text-success flex-shrink-0" />
                   <span className="text-sm font-medium text-sidebar-foreground min-w-0 truncate">
                     Progresso
                   </span>
                 </div>
-                <div className="text-xl font-bold text-success">
+                <div className="text-xl font-bold text-success metric-number">
                   {loading ? "..." : monthlyGrowth > 0 ? `+${monthlyGrowth}%` : `${monthlyGrowth}%`}
                 </div>
                 <div className="text-xs text-sidebar-foreground/60">vs semana ant.</div>

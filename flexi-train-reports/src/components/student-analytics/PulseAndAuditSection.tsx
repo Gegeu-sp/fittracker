@@ -18,6 +18,8 @@ import {
 } from "recharts";
 import type { StudentAnalyticsResult } from "@/lib/studentAnalytics";
 import { formatDateDisplay } from "@/lib/utils";
+import { useChartTheme } from "@/hooks/useChartTheme";
+import { ModernChartTooltip } from "@/components/charts/ChartTheme";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -43,6 +45,7 @@ interface PulseAndAuditSectionProps {
 export default function PulseAndAuditSection({
   analytics,
 }: PulseAndAuditSectionProps) {
+  const { tokens: chartTokens } = useChartTheme();
   const [openAuditIds, setOpenAuditIds] = useState<Record<string, boolean>>({});
   const { telemetrySummary } = analytics;
 
@@ -118,11 +121,11 @@ export default function PulseAndAuditSection({
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-border/60 bg-background/40 p-3">
+                <div className="rounded-xl border border-border/70 bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground">
                     FC Média Real
                   </div>
-                  <div className="text-xl font-bold text-rose-400 mt-1">
+                  <div className="text-xl font-bold text-rose-600 dark:text-rose-400 mt-1 metric-number">
                     {telemetrySummary.avgHrBpm !== null
                       ? `${telemetrySummary.avgHrBpm} bpm`
                       : "—"}
@@ -132,11 +135,11 @@ export default function PulseAndAuditSection({
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-border/60 bg-background/40 p-3">
+                <div className="rounded-xl border border-border/70 bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground">
                     Pico Máximo Real
                   </div>
-                  <div className="text-xl font-bold text-amber-400 mt-1">
+                  <div className="text-xl font-bold text-amber-600 dark:text-amber-400 mt-1 metric-number">
                     {telemetrySummary.maxHrBpm !== null
                       ? `${telemetrySummary.maxHrBpm} bpm`
                       : "—"}
@@ -146,11 +149,11 @@ export default function PulseAndAuditSection({
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-border/60 bg-background/40 p-3">
+                <div className="rounded-xl border border-border/70 bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground">
                     Amostras Bluetooth
                   </div>
-                  <div className="text-xl font-bold mt-1">
+                  <div className="text-xl font-bold mt-1 metric-number">
                     {telemetrySummary.totalHrSamples}
                   </div>
                   <p className="text-[11px] text-muted-foreground">
@@ -169,39 +172,36 @@ export default function PulseAndAuditSection({
                       <CartesianGrid
                         strokeDasharray="3 3"
                         vertical={false}
-                        opacity={0.12}
+                        stroke={chartTokens.gridStroke}
                       />
                       <XAxis
                         dataKey="dateLabel"
-                        stroke="#888888"
-                        fontSize={11}
+                        stroke={chartTokens.axisTickColor}
+                        tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                         tickLine={false}
                         axisLine={false}
                       />
                       <YAxis
-                        stroke="#888888"
-                        fontSize={11}
+                        stroke={chartTokens.axisTickColor}
+                        tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                         tickLine={false}
                         axisLine={false}
                       />
                       <RechartsTooltip
-                        contentStyle={{
-                          backgroundColor: "hsl(var(--card))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "8px",
-                        }}
+                        cursor={{ fill: chartTokens.cursorFill }}
+                        content={<ModernChartTooltip />}
                       />
                       <Bar
                         dataKey="avgHr"
                         name="FC Média (bpm)"
-                        fill="#f43f5e"
-                        radius={[4, 4, 0, 0]}
+                        fill={chartTokens.danger}
+                        radius={[5, 5, 0, 0]}
                       />
                       <Bar
                         dataKey="maxHr"
                         name="FC Máx (bpm)"
-                        fill="#f59e0b"
-                        radius={[4, 4, 0, 0]}
+                        fill={chartTokens.warning}
+                        radius={[5, 5, 0, 0]}
                       />
                     </BarChart>
                   </ResponsiveContainer>
@@ -262,8 +262,8 @@ export default function PulseAndAuditSection({
                         variant="outline"
                         className={
                           row.matches
-                            ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                            : "border-rose-500/40 bg-rose-500/15 text-rose-300"
+                            ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            : "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300"
                         }
                       >
                         {row.matches ? "Confere" : "Diverge"}
@@ -291,8 +291,8 @@ export default function PulseAndAuditSection({
                 variant="outline"
                 className={
                   auditWarnCount > 0
-                    ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                    : "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                    : "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                 }
               >
                 {analytics.auditChecks.length - auditWarnCount} OK •{" "}

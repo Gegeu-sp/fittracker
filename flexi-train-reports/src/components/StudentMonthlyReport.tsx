@@ -58,17 +58,17 @@ export default function StudentMonthlyReport({ student, workouts }: StudentMonth
           </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 py-2">
-          <div className="p-4 rounded-lg bg-secondary/20 text-center">
-            <div className="text-sm text-muted-foreground">Treinos no mês</div>
-            <div className="text-2xl font-bold">{totalCount}</div>
+          <div className="p-4 rounded-xl border border-border/70 bg-muted/40 text-center">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Treinos no mês</div>
+            <div className="text-2xl font-bold mt-1 metric-number">{totalCount}</div>
           </div>
-          <div className="p-4 rounded-lg bg-secondary/20 text-center">
-            <div className="text-sm text-muted-foreground">Volume total</div>
-            <div className="text-2xl font-bold text-primary">{totalVolume.toLocaleString()} kg</div>
+          <div className="p-4 rounded-xl border border-border/70 bg-muted/40 text-center">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Volume total</div>
+            <div className="text-2xl font-bold text-primary mt-1 metric-number">{totalVolume.toLocaleString("pt-BR")} kg</div>
           </div>
-          <div className="p-4 rounded-lg bg-secondary/20 text-center">
-            <div className="text-sm text-muted-foreground">Média por treino</div>
-            <div className="text-2xl font-bold">{averageVolume.toLocaleString()} kg</div>
+          <div className="p-4 rounded-xl border border-border/70 bg-muted/40 text-center">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Média por treino</div>
+            <div className="text-2xl font-bold mt-1 metric-number">{averageVolume.toLocaleString("pt-BR")} kg</div>
           </div>
         </div>
         <DialogFooter>

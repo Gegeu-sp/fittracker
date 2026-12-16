@@ -114,7 +114,7 @@ const StudentDetails = () => {
 
   if (isLoadingStudent || isLoadingWorkouts) {
     return (
-      <div className="min-h-screen bg-subtle-gradient p-6">
+      <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">
         <div className="max-w-7xl mx-auto space-y-6">
           <Button variant="ghost" disabled>
             <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
@@ -139,7 +139,7 @@ const StudentDetails = () => {
 
   if (!student) {
     return (
-      <div className="min-h-screen bg-subtle-gradient p-6 flex flex-col items-center justify-center">
+      <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-6 flex flex-col items-center justify-center">
         <h2 className="text-2xl font-bold mb-4">Aluno não encontrado</h2>
         <Button onClick={() => navigate('/students')}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Voltar para Lista
@@ -149,19 +149,19 @@ const StudentDetails = () => {
   }
 
   return (
-    <div className="min-h-screen bg-subtle-gradient p-6 animate-fade-in">
+    <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6 animate-fade-in">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="space-y-6">
+        <div className="space-y-4">
           <Button 
             variant="ghost" 
             onClick={() => navigate('/students')}
-            className="hover:bg-background/50"
+            className="hover:bg-muted/70"
           >
             <ArrowLeft className="mr-2 h-4 w-4" /> Voltar para Lista
           </Button>
 
-          <div className="flex flex-col md:flex-row items-start md:items-center gap-6 bg-card-gradient p-6 rounded-2xl border border-primary/10 shadow-lg">
+          <div className="flex flex-col md:flex-row items-start md:items-center gap-6 bg-card p-5 sm:p-6 rounded-2xl border border-border/75 shadow-card">
             <Avatar className="h-24 w-24 border-4 border-background shadow-xl">
               <AvatarImage src={safeAvatarSrc(student.foto_url)} className="object-cover" />
               <AvatarFallback className="bg-primary/20 text-primary text-2xl font-bold">

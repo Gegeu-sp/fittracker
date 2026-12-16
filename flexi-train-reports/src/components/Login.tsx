@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import ThemeToggle from "@/components/ThemeToggle";
 
 interface LoginProps {
   initialMode?: AuthViewMode;
@@ -201,22 +202,25 @@ const Login = ({
   }, [mode]);
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-background p-4 relative overflow-hidden">
-      <div className="absolute top-[-20%] right-[-10%] w-[600px] h-[600px] rounded-full bg-fitness-orange/10 blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-[-20%] left-[-10%] w-[500px] h-[500px] rounded-full bg-blue-500/10 blur-[100px] pointer-events-none" />
+    <div className="min-h-screen w-full flex items-center justify-center bg-subtle-gradient p-4 relative overflow-hidden">
+      <div className="absolute top-4 right-4 z-20">
+        <ThemeToggle variant="compact" align="end" />
+      </div>
+      <div className="absolute top-[-20%] right-[-10%] w-[520px] h-[520px] rounded-full bg-primary/10 blur-[110px] pointer-events-none" />
+      <div className="absolute bottom-[-20%] left-[-10%] w-[440px] h-[440px] rounded-full bg-sky-500/10 blur-[110px] pointer-events-none" />
 
-      <Card className="w-full max-w-md border-fitness-orange/20 shadow-fitness-glow bg-card/80 backdrop-blur-sm relative z-10">
+      <Card className="w-full max-w-md border-border/80 shadow-card bg-card/90 backdrop-blur-md relative z-10">
         <CardHeader className="space-y-1 flex flex-col items-center text-center pb-2">
-          <div className="w-16 h-16 rounded-full bg-fitness-orange/20 flex items-center justify-center mb-4 ring-2 ring-fitness-orange/50">
+          <div className="w-14 h-14 rounded-2xl bg-primary/15 flex items-center justify-center mb-3 ring-1 ring-primary/35">
             {mode === "signup" ? (
-              <UserPlus className="w-8 h-8 text-fitness-orange" />
+              <UserPlus className="w-7 h-7 text-primary" />
             ) : mode === "forgot" ? (
-              <KeyRound className="w-8 h-8 text-fitness-orange" />
+              <KeyRound className="w-7 h-7 text-primary" />
             ) : (
-              <Dumbbell className="w-8 h-8 text-fitness-orange" />
+              <Dumbbell className="w-7 h-7 text-primary" />
             )}
           </div>
-          <CardTitle className="text-2xl font-bold tracking-tight text-white">
+          <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
             {headerMeta.title}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
@@ -233,7 +237,7 @@ const Login = ({
                 onClick={() => switchMode("login")}
                 className={
                   mode === "login"
-                    ? "bg-fitness-orange hover:bg-fitness-orange-light text-black font-semibold"
+                    ? "bg-primary hover:bg-primary-hover text-primary-foreground font-semibold"
                     : "border-border"
                 }
               >
@@ -246,7 +250,7 @@ const Login = ({
                 onClick={() => switchMode("signup")}
                 className={
                   mode === "signup"
-                    ? "bg-fitness-orange hover:bg-fitness-orange-light text-black font-semibold"
+                    ? "bg-primary hover:bg-primary-hover text-primary-foreground font-semibold"
                     : "border-border"
                 }
               >
@@ -335,7 +339,7 @@ const Login = ({
             <CardFooter className="flex flex-col gap-3">
               <Button
                 type="submit"
-                className="w-full bg-fitness-orange hover:bg-fitness-orange-light text-black font-bold transition-all duration-300 shadow-[0_0_20px_rgba(255,140,0,0.3)] hover:shadow-[0_0_30px_rgba(255,140,0,0.5)]"
+                className="w-full btn-fitness font-semibold"
                 disabled={loading}
               >
                 {loading ? "Entrando..." : "Acessar Sistema"}
@@ -346,10 +350,10 @@ const Login = ({
 
         {mode === "signup" && pendingConfirmationEmail && (
           <CardContent className="space-y-4 pt-4">
-            <Alert className="border-emerald-500/40 bg-emerald-500/10 text-emerald-100">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <Alert className="border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-100">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <AlertTitle>Confirme seu e-mail</AlertTitle>
-              <AlertDescription className="text-sm text-emerald-100/90 space-y-2">
+              <AlertDescription className="text-sm text-emerald-700 dark:text-emerald-100/90 space-y-2">
                 <p>
                   Enviamos um link de confirmação para{" "}
                   <strong>{pendingConfirmationEmail}</strong>.
@@ -458,7 +462,7 @@ const Login = ({
             <CardFooter className="flex flex-col gap-3">
               <Button
                 type="submit"
-                className="w-full bg-fitness-orange hover:bg-fitness-orange-light text-black font-bold transition-all duration-300 shadow-[0_0_20px_rgba(255,140,0,0.3)] hover:shadow-[0_0_30px_rgba(255,140,0,0.5)]"
+                className="w-full btn-fitness font-semibold"
                 disabled={loading}
               >
                 {loading ? "Criando conta..." : "Criar Conta"}
@@ -469,10 +473,10 @@ const Login = ({
 
         {mode === "forgot" && forgotSuccessEmail && (
           <CardContent className="space-y-4 pt-4">
-            <Alert className="border-emerald-500/40 bg-emerald-500/10 text-emerald-100">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <Alert className="border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-100">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <AlertTitle>Verifique seu e-mail</AlertTitle>
-              <AlertDescription className="text-sm text-emerald-100/90 space-y-2">
+              <AlertDescription className="text-sm text-emerald-700 dark:text-emerald-100/90 space-y-2">
                 <p>
                   Se houver uma conta associada a{" "}
                   <strong>{forgotSuccessEmail}</strong>, enviamos um link de
@@ -521,7 +525,7 @@ const Login = ({
             <CardFooter className="flex flex-col gap-3">
               <Button
                 type="submit"
-                className="w-full bg-fitness-orange hover:bg-fitness-orange-light text-black font-bold transition-all duration-300 shadow-[0_0_20px_rgba(255,140,0,0.3)] hover:shadow-[0_0_30px_rgba(255,140,0,0.5)]"
+                className="w-full btn-fitness font-semibold"
                 disabled={loading}
               >
                 {loading ? "Enviando..." : "Enviar link de recuperação"}
