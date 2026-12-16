@@ -21,7 +21,8 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -33,9 +34,29 @@ import { Loader2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { createAluno, updateAluno } from "@/services/apiAlunos";
 import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
+import {
+  STUDENT_OBJECTIVE_OPTIONS,
+  parseStudentObjectives,
+  serializeStudentObjectives,
+} from "@/lib/studentObjectives";
+import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 
 type AlunoRow = Database['public']['Tables']['alunos']['Row'];
+
+function normalizeStatus(
+  status: string | null | undefined,
+): "ativo" | "pausado" | "inativo" {
+  const normalized = status?.trim().toLowerCase();
+  if (
+    normalized === "ativo" ||
+    normalized === "pausado" ||
+    normalized === "inativo"
+  ) {
+    return normalized;
+  }
+  return "ativo";
+}
 
 const formSchema = z.object({
   nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres"),
@@ -44,16 +65,31 @@ const formSchema = z.object({
   whatsapp: z.string().optional(),
   status: z.enum(["ativo", "pausado", "inativo"]),
   foto_url: z.string().url("URL inválida").optional().or(z.literal("")),
-  objetivo: z.string().optional(),
+  selectedObjectives: z.array(z.string()).default([]),
+  customObjective: z.string().optional(),
 });
 
 type FormData = z.infer<typeof formSchema>;
+
+function buildFormValues(student?: AlunoRow): FormData {
+  const parsed = parseStudentObjectives(student?.objetivo);
+  return {
+    nome: student?.nome ?? "",
+    email: student?.email ?? "",
+    telefone: student?.telefone ?? "",
+    whatsapp: student?.whatsapp ?? "",
+    status: normalizeStatus(student?.status),
+    foto_url: student?.foto_url ?? "",
+    selectedObjectives: parsed.selected,
+    customObjective: parsed.customText,
+  };
+}
 
 interface StudentFormProps {
   open: boolean;
   onClose: () => void;
   student?: AlunoRow;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 const StudentForm = ({ open, onClose, student, onSuccess }: StudentFormProps) => {
@@ -63,28 +99,12 @@ const StudentForm = ({ open, onClose, student, onSuccess }: StudentFormProps) =>
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      nome: student?.nome || "",
-      email: student?.email || "",
-      telefone: student?.telefone || "",
-      whatsapp: (student as AlunoRow | undefined)?.whatsapp || "",
-      status: (student?.status as "ativo" | "pausado" | "inativo") || "ativo",
-      foto_url: student?.foto_url || "",
-      objetivo: student?.objetivo || "",
-    },
+    defaultValues: buildFormValues(student),
   });
 
   useEffect(() => {
     if (!open) return;
-    form.reset({
-      nome: student?.nome || "",
-      email: student?.email || "",
-      telefone: student?.telefone || "",
-      whatsapp: student?.whatsapp || "",
-      status: (student?.status as "ativo" | "pausado" | "inativo") || "ativo",
-      foto_url: student?.foto_url || "",
-      objetivo: student?.objetivo || "",
-    });
+    form.reset(buildFormValues(student));
   }, [open, student, form]);
 
   const onSubmit = async (data: FormData) => {
@@ -93,13 +113,16 @@ const StudentForm = ({ open, onClose, student, onSuccess }: StudentFormProps) =>
       
       // Clean up empty strings to null for optional fields
       const cleanData = {
-        nome: data.nome,
-        email: data.email,
-        telefone: data.telefone || null,
-        whatsapp: data.whatsapp || null,
+        nome: data.nome.trim(),
+        email: data.email.trim(),
+        telefone: data.telefone?.trim() || null,
+        whatsapp: data.whatsapp?.trim() || null,
         status: data.status,
-        foto_url: data.foto_url || null,
-        objetivo: data.objetivo || null,
+        foto_url: data.foto_url?.trim() || null,
+        objetivo: serializeStudentObjectives(
+          data.selectedObjectives,
+          data.customObjective,
+        ),
       };
 
       if (isEditing && student) {
@@ -107,20 +130,19 @@ const StudentForm = ({ open, onClose, student, onSuccess }: StudentFormProps) =>
         await invalidateTrainingQueries(queryClient, student.id);
         toast({
           title: "Aluno atualizado",
-          description: `${data.nome} foi atualizado com sucesso.`,
+          description: `${cleanData.nome} foi atualizado com sucesso.`,
         });
       } else {
         const created = await createAluno(cleanData);
         await invalidateTrainingQueries(queryClient, created.id);
         toast({
           title: "Aluno criado",
-          description: `${data.nome} foi adicionado com sucesso.`,
+          description: `${cleanData.nome} foi adicionado com sucesso.`,
         });
       }
 
-      onSuccess();
+      onSuccess?.();
       onClose();
-      form.reset();
     } catch (error) {
       console.error('Erro ao salvar aluno:', error);
       toast({
@@ -135,12 +157,16 @@ const StudentForm = ({ open, onClose, student, onSuccess }: StudentFormProps) =>
 
   const handleClose = () => {
     onClose();
-    form.reset();
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[500px]">
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) handleClose();
+      }}
+    >
+      <DialogContent className="sm:max-w-[540px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {isEditing ? "Editar Aluno" : "Novo Aluno"}
@@ -250,15 +276,85 @@ const StudentForm = ({ open, onClose, student, onSuccess }: StudentFormProps) =>
 
             <FormField
               control={form.control}
-              name="objetivo"
+              name="selectedObjectives"
+              render={({ field }) => {
+                const selectedList = field.value ?? [];
+                const toggleObjective = (objective: string, checked: boolean) => {
+                  const next = checked
+                    ? Array.from(new Set([...selectedList, objective]))
+                    : selectedList.filter((item) => item !== objective);
+                  field.onChange(next);
+                };
+
+                return (
+                  <FormItem>
+                    <div className="flex items-center justify-between gap-2">
+                      <FormLabel>Objetivos</FormLabel>
+                      {selectedList.length > 0 && (
+                        <Badge variant="secondary" className="text-xs font-medium">
+                          {selectedList.length} selecionado(s)
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {STUDENT_OBJECTIVE_OPTIONS.map((objective, idx) => {
+                        const isChecked = selectedList.includes(objective);
+                        const checkboxId = `student-objective-${idx}`;
+                        return (
+                          <div
+                            key={objective}
+                            className={cn(
+                              "flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors",
+                              isChecked
+                                ? "border-primary bg-primary/10 text-foreground"
+                                : "border-border/70 bg-muted/20 text-muted-foreground hover:bg-muted/40",
+                            )}
+                          >
+                            <Checkbox
+                              id={checkboxId}
+                              checked={isChecked}
+                              onCheckedChange={(checked) =>
+                                toggleObjective(objective, checked === true)
+                              }
+                            />
+                            <label
+                              htmlFor={checkboxId}
+                              className="flex-1 cursor-pointer select-none leading-snug"
+                            >
+                              {objective}
+                            </label>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                );
+              }}
+            />
+
+            <FormField
+              control={form.control}
+              name="customObjective"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Objetivo</FormLabel>
+                  <div className="flex items-center justify-between gap-2">
+                    <FormLabel>Outro objetivo / observação (opcional)</FormLabel>
+                    {field.value && field.value.trim().length > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-2 text-xs text-muted-foreground"
+                        onClick={() => field.onChange("")}
+                      >
+                        Limpar
+                      </Button>
+                    )}
+                  </div>
                   <FormControl>
-                    <Textarea 
-                      placeholder="Descreva os objetivos do aluno..."
-                      className="resize-none"
-                      rows={3}
+                    <Input
+                      placeholder="Ex.: Preparação corrida 10km, pós-operatório..."
                       {...field}
                     />
                   </FormControl>

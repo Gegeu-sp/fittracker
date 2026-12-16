@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   BarChart3,
   Calendar,
   Dumbbell,
+  Edit,
   FileCode2,
   HeartPulse,
   ListChecks,
@@ -24,9 +25,12 @@ import { toast } from "@/hooks/use-toast";
 import { getAlunoById } from "@/services/apiAlunos";
 import { getWorkoutsByAluno, type WorkoutWithDetails } from "@/services/apiWorkouts";
 import StudentMonthlyReport from "@/components/StudentMonthlyReport";
+import StudentForm from "@/components/StudentForm";
 import type { Aluno } from "@/types/aluno";
 import { safeAvatarSrc, formatDateDisplay } from "@/lib/utils";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
+import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
+import { parseStudentObjectives } from "@/lib/studentObjectives";
 import {
   computeStudentAnalytics,
   DEFAULT_ANALYTICS_CONFIG,
@@ -45,8 +49,10 @@ import SessionDetailDrawer from "@/components/student-analytics/SessionDetailDra
 const StudentDetails = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [config, setConfig] = useState<AnalyticsConfig>(() => DEFAULT_ANALYTICS_CONFIG);
   const [selectedSession, setSelectedSession] = useState<NormalizedSession | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
 
   // Fetch student details
   const { data: student, isLoading: isLoadingStudent } = useQuery({
@@ -70,6 +76,11 @@ const StudentDetails = () => {
   const originalWorkoutById = useMemo(
     () => new Map((workouts || []).map((w) => [w.id, w])),
     [workouts]
+  );
+
+  const objectiveItems = useMemo(
+    () => parseStudentObjectives(student?.objetivo).allItems,
+    [student?.objetivo],
   );
 
   const periodLabel = useMemo(() => {
@@ -198,16 +209,29 @@ const StudentDetails = () => {
                   <MessageCircle className="h-4 w-4" />
                   {student.whatsapp || 'Não informado'}
                 </div>
-                {student.objetivo && (
-                  <div className="flex items-center gap-1">
-                    <Target className="h-4 w-4" />
-                    {student.objetivo}
-                  </div>
-                )}
               </div>
+
+              {objectiveItems.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <Target className="h-4 w-4 text-primary shrink-0" />
+                  {objectiveItems.map((item) => (
+                    <Badge
+                      key={item}
+                      variant="secondary"
+                      className="text-xs font-medium"
+                    >
+                      {item}
+                    </Badge>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
+              <Button variant="outline" onClick={() => setEditOpen(true)}>
+                <Edit className="mr-2 h-4 w-4" />
+                Editar
+              </Button>
               <StudentMonthlyReport student={student as Aluno} workouts={workouts || []} />
               <Button
                 variant="outline"
@@ -310,6 +334,16 @@ const StudentDetails = () => {
           open={Boolean(selectedSession)}
           onClose={() => setSelectedSession(null)}
           onRepeatWorkout={handleReuseWorkout}
+        />
+
+        <StudentForm
+          key={student.id}
+          open={editOpen}
+          onClose={() => setEditOpen(false)}
+          student={student}
+          onSuccess={() => {
+            void invalidateTrainingQueries(queryClient, student.id);
+          }}
         />
       </div>
     </div>

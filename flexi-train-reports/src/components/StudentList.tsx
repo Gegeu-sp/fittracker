@@ -33,6 +33,7 @@ import { toast } from "@/hooks/use-toast";
 import { getAlunos, deleteAluno } from "@/services/apiAlunos";
 import { getWorkouts } from "@/services/apiWorkouts";
 import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
+import { matchesObjectiveSearch, parseStudentObjectives } from "@/lib/studentObjectives";
 import type { Database } from "@/integrations/supabase/types";
 import StudentForm from "./StudentForm";
 import ConfirmDialog from "./ConfirmDialog";
@@ -101,7 +102,8 @@ const StudentList = () => {
         const matchesTerm =
           !term ||
           aluno.nome.toLowerCase().includes(term) ||
-          aluno.email.toLowerCase().includes(term);
+          aluno.email.toLowerCase().includes(term) ||
+          matchesObjectiveSearch(aluno.objetivo, searchTerm);
         return matchesStatus && matchesTerm;
       }),
     [alunos, searchTerm, statusFilter],
@@ -209,7 +211,7 @@ const StudentList = () => {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <Input
-                placeholder="Buscar alunos por nome ou email..."
+                placeholder="Buscar alunos por nome, email ou objetivo..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10 bg-input border-border focus:border-primary"
@@ -302,7 +304,7 @@ const StudentList = () => {
                           variant="ghost" 
                           size="sm" 
                           aria-label={`Ações para ${aluno.nome}`}
-                          className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                          className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus:opacity-100 transition-opacity"
                           onClick={(e) => e.stopPropagation()} 
                         >
                           <MoreVertical className="h-4 w-4" />
@@ -362,15 +364,29 @@ const StudentList = () => {
                     </div>
                   </div>
 
-                  {/* Objetivo */}
-                  {aluno.objetivo && (
-                    <div className="bg-secondary/10 p-3 rounded-lg border border-secondary/20">
-                      <div className="text-sm text-muted-foreground mb-1">Objetivo:</div>
-                      <div className="text-sm font-medium text-foreground">
-                        {aluno.objetivo}
+                  {/* Objetivos */}
+                  {(() => {
+                    const objectiveItems = parseStudentObjectives(aluno.objetivo).allItems;
+                    if (objectiveItems.length === 0) return null;
+                    return (
+                      <div className="bg-secondary/10 p-3 rounded-lg border border-secondary/20">
+                        <div className="text-xs font-medium text-muted-foreground mb-1.5">
+                          Objetivos:
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {objectiveItems.map((item) => (
+                            <Badge
+                              key={item}
+                              variant="secondary"
+                              className="text-xs font-medium"
+                            >
+                              {item}
+                            </Badge>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </CardContent>
               </Card>
             ))}
@@ -400,6 +416,7 @@ const StudentList = () => {
 
       {/* Form Dialog */}
       <StudentForm
+        key={selectedStudent?.id ?? "new-student"}
         open={formOpen}
         onClose={() => setFormOpen(false)}
         student={selectedStudent}
