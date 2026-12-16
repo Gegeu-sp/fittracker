@@ -122,7 +122,9 @@ const AppContent = () => {
                   <Route path="/students/:id" element={<StudentDetails />} />
                   <Route path="/session" element={<WorkoutSession />} />
                   <Route path="/parser" element={<WorkoutParser />} />
-                  <Route path="/dev/parser-tester" element={<ParserEquivalenceTester />} />
+                  {import.meta.env.DEV && (
+                    <Route path="/dev/parser-tester" element={<ParserEquivalenceTester />} />
+                  )}
                   <Route path="/workouts" element={<WorkoutHistory />} />
                   <Route path="/reports" element={<WorkoutReports />} />
                   <Route path="/settings" element={<Settings />} />

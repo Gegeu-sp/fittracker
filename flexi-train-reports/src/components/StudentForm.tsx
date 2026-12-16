@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -31,6 +32,7 @@ import {
 import { Loader2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { createAluno, updateAluno } from "@/services/apiAlunos";
+import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
 import type { Database } from "@/integrations/supabase/types";
 
 type AlunoRow = Database['public']['Tables']['alunos']['Row'];
@@ -55,6 +57,7 @@ interface StudentFormProps {
 }
 
 const StudentForm = ({ open, onClose, student, onSuccess }: StudentFormProps) => {
+  const queryClient = useQueryClient();
   const [isLoading, setIsLoading] = useState(false);
   const isEditing = !!student;
 
@@ -70,6 +73,19 @@ const StudentForm = ({ open, onClose, student, onSuccess }: StudentFormProps) =>
       objetivo: student?.objetivo || "",
     },
   });
+
+  useEffect(() => {
+    if (!open) return;
+    form.reset({
+      nome: student?.nome || "",
+      email: student?.email || "",
+      telefone: student?.telefone || "",
+      whatsapp: student?.whatsapp || "",
+      status: (student?.status as "ativo" | "pausado" | "inativo") || "ativo",
+      foto_url: student?.foto_url || "",
+      objetivo: student?.objetivo || "",
+    });
+  }, [open, student, form]);
 
   const onSubmit = async (data: FormData) => {
     try {
@@ -88,12 +104,14 @@ const StudentForm = ({ open, onClose, student, onSuccess }: StudentFormProps) =>
 
       if (isEditing && student) {
         await updateAluno(student.id, cleanData);
+        await invalidateTrainingQueries(queryClient, student.id);
         toast({
           title: "Aluno atualizado",
           description: `${data.nome} foi atualizado com sucesso.`,
         });
       } else {
-        await createAluno(cleanData);
+        const created = await createAluno(cleanData);
+        await invalidateTrainingQueries(queryClient, created.id);
         toast({
           title: "Aluno criado",
           description: `${data.nome} foi adicionado com sucesso.`,
@@ -199,7 +217,7 @@ const StudentForm = ({ open, onClose, student, onSuccess }: StudentFormProps) =>
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Status *</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Selecione o status" />

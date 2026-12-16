@@ -1,24 +1,30 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { startOfWeek, endOfWeek, subWeeks, isWithinInterval } from "date-fns";
 import { getAlunos } from "@/services/apiAlunos";
-import { getWorkouts } from "@/services/apiWorkouts";
-import type { WorkoutWithDetails } from "@/services/apiWorkouts";
+import { getWorkouts, type WorkoutWithDetails } from "@/services/apiWorkouts";
+import {
+  computeDashboardOverview,
+  type DashboardOverview,
+} from "@/lib/dashboardMetrics";
 
 export interface Metrics {
+  overview: DashboardOverview;
   totalStudents: number;
   activeStudents: number;
-  weeklyWorkouts: number;
-  monthlyGrowth: number;
-  totalVolume: number;
-  totalVolumeThisWeek: number;
-  totalExercises: number;
-  avgWorkoutDuration: number;
+  pausedStudents: number;
+  inactiveStudents: number;
+  sessionsLast7Days: number;
+  sessionsPrev7Days: number;
+  sessionsDelta7d: number;
+  engagedActiveStudents7d: number;
+  adherenceRate7d: number;
+  attentionStudentCount: number;
   loading: boolean;
 }
 
 export const useMetrics = (): Metrics => {
   const { data: students = [], isLoading: loadingStudents } = useQuery({
-    queryKey: ['students'],
+    queryKey: ["students"],
     queryFn: getAlunos,
     retry: 0,
     refetchOnWindowFocus: false,
@@ -26,69 +32,38 @@ export const useMetrics = (): Metrics => {
   });
 
   const { data: workouts = [], isLoading: loadingWorkouts } = useQuery({
-    queryKey: ['workouts'],
+    queryKey: ["workouts"],
     queryFn: getWorkouts,
     retry: 0,
     refetchOnWindowFocus: false,
     staleTime: 5 * 60 * 1000,
   });
 
-  const loading = loadingStudents || loadingWorkouts;
+  const overview = useMemo(
+    () => computeDashboardOverview(students, workouts),
+    [students, workouts],
+  );
 
-  const calculateStats = () => {
-    const now = new Date();
-    const currentWeekStart = startOfWeek(now, { weekStartsOn: 0 }); // Sunday
-    const currentWeekEnd = endOfWeek(now, { weekStartsOn: 0 });
-    const lastWeekStart = startOfWeek(subWeeks(now, 1), { weekStartsOn: 0 });
-    const lastWeekEnd = endOfWeek(subWeeks(now, 1), { weekStartsOn: 0 });
-
-    // 1. Active Students
-    const totalStudents = students.length;
-    const activeStudents = students.filter(student => student.status === 'ativo').length;
-
-    // 2. Workouts This Week
-    const workoutsThisWeek = workouts.filter(workout => {
-      const [yy, mm, dd] = workout.data_treino.split('-');
-      const localDate = new Date(Number(yy), Number(mm) - 1, Number(dd));
-      return isWithinInterval(localDate, { start: currentWeekStart, end: currentWeekEnd });
-    });
-    const weeklyWorkoutsCount = workoutsThisWeek.length;
-
-    // Workouts Last Week (for comparison)
-    const workoutsLastWeek = workouts.filter(workout => {
-      const [yy, mm, dd] = workout.data_treino.split('-');
-      const localDate = new Date(Number(yy), Number(mm) - 1, Number(dd));
-      return isWithinInterval(localDate, { start: lastWeekStart, end: lastWeekEnd });
-    });
-    const monthlyGrowth = workoutsLastWeek.length > 0 
-      ? ((weeklyWorkoutsCount - workoutsLastWeek.length) / workoutsLastWeek.length) * 100 
-      : 0;
-
-    // 3. Volume Logic
-    const totalVolumeThisWeek = workoutsThisWeek.reduce((sum, w) => sum + (w.volume_total || 0), 0);
-    const totalVolume = workouts.reduce((sum, workout) => sum + (workout.volume_total || 0), 0);
-    const totalExercises = workouts.reduce((sum, workout) => sum + (workout.total_exercicios || 0), 0);
-    
-    // Average workout duration (simulated)
-    const avgWorkoutDuration = workouts.length > 0 ? 65 : 0;
-
-    return {
-      totalStudents,
-      activeStudents,
-      weeklyWorkouts: weeklyWorkoutsCount,
-      monthlyGrowth: Math.round(monthlyGrowth * 10) / 10,
-      totalVolume: Math.round(totalVolume),
-      totalVolumeThisWeek: Math.round(totalVolumeThisWeek),
-      totalExercises,
-      avgWorkoutDuration
-    };
+  return {
+    overview,
+    totalStudents: overview.portfolio.total,
+    activeStudents: overview.portfolio.active,
+    pausedStudents: overview.portfolio.paused,
+    inactiveStudents: overview.portfolio.inactive,
+    sessionsLast7Days: overview.sessionsLast7Days,
+    sessionsPrev7Days: overview.sessionsPrev7Days,
+    sessionsDelta7d: overview.sessionsDelta7d,
+    engagedActiveStudents7d: overview.engagedActiveStudents7d,
+    adherenceRate7d: overview.adherenceRate7d,
+    attentionStudentCount: overview.attentionStudentCount,
+    loading: loadingStudents || loadingWorkouts,
   };
-
-  const stats = calculateStats();
-
-  return { ...stats, loading };
 };
 
-export function getStudentTotalLifetimeVolume(workouts: WorkoutWithDetails[]): number {
-  return Math.round(workouts.reduce((sum, w) => sum + (w.volume_total || 0), 0));
+export function getStudentTotalLifetimeVolume(
+  workouts: WorkoutWithDetails[],
+): number {
+  return Math.round(
+    workouts.reduce((sum, w) => sum + (w.volume_total || 0), 0),
+  );
 }

@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { formatLocalIsoDate } from "@/lib/weeklyVolume";
 import type { Database } from "@/integrations/supabase/types";
 
 type WorkoutRow = Database['public']['Tables']['workouts']['Row'];
@@ -171,7 +172,7 @@ export async function createWorkout(workoutData: CreateWorkoutData): Promise<Wor
       .from('workouts')
       .insert({
         aluno_id: workoutData.alunoId,
-        data_treino: workoutData.dataTreino || new Date().toISOString().split('T')[0],
+        data_treino: workoutData.dataTreino || formatLocalIsoDate(new Date()),
         tipo_treino: workoutData.tipoTreino,
         observacoes: workoutData.observacoes,
         total_exercicios: totalExercicios,

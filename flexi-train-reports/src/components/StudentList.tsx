@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect, useMemo } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/hooks/use-toast";
 import { getAlunos, deleteAluno } from "@/services/apiAlunos";
+import { getWorkouts } from "@/services/apiWorkouts";
+import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
 import type { Database } from "@/integrations/supabase/types";
 import StudentForm from "./StudentForm";
 import ConfirmDialog from "./ConfirmDialog";
@@ -39,22 +42,69 @@ type AlunoRow = Database['public']['Tables']['alunos']['Row'];
 
 const StudentList = () => {
   const [searchTerm, setSearchTerm] = useState("");
-  const [alunos, setAlunos] = useState<AlunoRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<"all" | "ativo" | "pausado" | "inativo">("all");
   const [formOpen, setFormOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<AlunoRow | undefined>();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [studentToDelete, setStudentToDelete] = useState<AlunoRow | undefined>();
   const [isDeleting, setIsDeleting] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+
+  const {
+    data: alunos = [],
+    isLoading: loading,
+    isError: isAlunosError,
+  } = useQuery({
+    queryKey: ["students"],
+    queryFn: getAlunos,
+  });
+
+  const { data: workouts = [] } = useQuery({
+    queryKey: ["workouts"],
+    queryFn: getWorkouts,
+  });
 
   useEffect(() => {
-    refreshAlunos();
-  }, []);
+    if (isAlunosError) {
+      toast({
+        title: "Erro",
+        description: "Não foi possível carregar a lista de alunos.",
+        variant: "destructive",
+      });
+    }
+  }, [isAlunosError]);
 
-  const filteredStudents = alunos.filter(aluno =>
-    aluno.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    aluno.email.toLowerCase().includes(searchTerm.toLowerCase())
+  useEffect(() => {
+    const navState = location.state as { openNewStudent?: boolean } | null;
+    if (navState?.openNewStudent) {
+      setSelectedStudent(undefined);
+      setFormOpen(true);
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
+
+  const workoutCountByStudent = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const workout of workouts) {
+      map.set(workout.aluno_id, (map.get(workout.aluno_id) ?? 0) + 1);
+    }
+    return map;
+  }, [workouts]);
+
+  const filteredStudents = useMemo(
+    () =>
+      alunos.filter((aluno) => {
+        const matchesStatus = statusFilter === "all" || aluno.status === statusFilter;
+        const term = searchTerm.trim().toLowerCase();
+        const matchesTerm =
+          !term ||
+          aluno.nome.toLowerCase().includes(term) ||
+          aluno.email.toLowerCase().includes(term);
+        return matchesStatus && matchesTerm;
+      }),
+    [alunos, searchTerm, statusFilter],
   );
 
   const getStatusColor = (status: string) => {
@@ -72,23 +122,6 @@ const StudentList = () => {
       case 'pausado': return 'Pausado';
       case 'inativo': return 'Inativo';
       default: return 'Desconhecido';
-    }
-  };
-
-  const refreshAlunos = async () => {
-    try {
-      setLoading(true);
-      const data = await getAlunos();
-      setAlunos(data);
-    } catch (error) {
-      console.error('Erro ao carregar alunos:', error);
-      toast({
-        title: "Erro",
-        description: "Não foi possível carregar a lista de alunos.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -113,11 +146,11 @@ const StudentList = () => {
     try {
       setIsDeleting(true);
       await deleteAluno(studentToDelete.id);
+      await invalidateTrainingQueries(queryClient, studentToDelete.id);
       toast({
         title: "Aluno removido",
         description: `${studentToDelete.nome} foi removido com sucesso.`,
       });
-      await refreshAlunos();
     } catch (error) {
       console.error('Erro ao deletar aluno:', error);
       toast({
@@ -133,7 +166,7 @@ const StudentList = () => {
   };
 
   const handleFormSuccess = async () => {
-    await refreshAlunos();
+    await invalidateTrainingQueries(queryClient);
   };
 
   const getInitials = (name: string) => {
@@ -170,9 +203,9 @@ const StudentList = () => {
           </Button>
         </div>
 
-        {/* Search */}
+        {/* Search & Status Filters */}
         <Card className="card-fitness">
-          <CardContent className="p-4 sm:p-5">
+          <CardContent className="p-4 sm:p-5 space-y-3">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <Input
@@ -181,6 +214,27 @@ const StudentList = () => {
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10 bg-input border-border focus:border-primary"
               />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { value: "all", label: "Todos" },
+                  { value: "ativo", label: "Ativos" },
+                  { value: "pausado", label: "Pausados" },
+                  { value: "inativo", label: "Inativos" },
+                ] as const
+              ).map((opt) => (
+                <Button
+                  key={opt.value}
+                  type="button"
+                  size="sm"
+                  variant={statusFilter === opt.value ? "default" : "outline"}
+                  onClick={() => setStatusFilter(opt.value)}
+                  className="h-8 text-xs"
+                >
+                  {opt.label}
+                </Button>
+              ))}
             </div>
           </CardContent>
         </Card>
@@ -231,9 +285,14 @@ const StudentList = () => {
                       </Avatar>
                       <div>
                         <CardTitle className="text-lg text-foreground truncate max-w-[150px] md:max-w-[200px]" title={aluno.nome}>{aluno.nome}</CardTitle>
-                        <Badge className={`text-xs ${getStatusColor(aluno.status)}`}>
-                          {getStatusText(aluno.status)}
-                        </Badge>
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <Badge className={`text-xs ${getStatusColor(aluno.status)}`}>
+                            {getStatusText(aluno.status)}
+                          </Badge>
+                          <Badge variant="outline" className="text-xs metric-number">
+                            {workoutCountByStudent.get(aluno.id) ?? 0} treino(s)
+                          </Badge>
+                        </div>
                       </div>
                     </div>
                     
@@ -242,7 +301,8 @@ const StudentList = () => {
                         <Button 
                           variant="ghost" 
                           size="sm" 
-                          className="opacity-0 group-hover:opacity-100 transition-opacity"
+                          aria-label={`Ações para ${aluno.nome}`}
+                          className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity"
                           onClick={(e) => e.stopPropagation()} 
                         >
                           <MoreVertical className="h-4 w-4" />

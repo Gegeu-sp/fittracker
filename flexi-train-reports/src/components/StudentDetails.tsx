@@ -12,6 +12,7 @@ import {
   Mail,
   MessageCircle,
   Phone,
+  Timer,
   TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import { getWorkoutsByAluno, type WorkoutWithDetails } from "@/services/apiWorko
 import StudentMonthlyReport from "@/components/StudentMonthlyReport";
 import type { Aluno } from "@/types/aluno";
 import { safeAvatarSrc, formatDateDisplay } from "@/lib/utils";
+import { formatLocalIsoDate } from "@/lib/weeklyVolume";
 import {
   computeStudentAnalytics,
   DEFAULT_ANALYTICS_CONFIG,
@@ -102,7 +104,7 @@ const StudentDetails = () => {
         editWorkout: {
           ...workout,
           id: null, // Clear ID to create new instead of update
-          data_treino: new Date().toISOString().split('T')[0] // Set to today
+          data_treino: formatLocalIsoDate(new Date()) // Set to local today
         } 
       } 
     });
@@ -205,8 +207,15 @@ const StudentDetails = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <StudentMonthlyReport student={student as Aluno} workouts={workouts || []} />
+              <Button
+                variant="outline"
+                onClick={() => navigate('/session', { state: { preselectedAlunoId: student.id } })}
+              >
+                <Timer className="mr-2 h-4 w-4 text-primary" />
+                Sessão ao Vivo
+              </Button>
               <Button onClick={() => navigate('/parser')} className="btn-fitness">
                 <Dumbbell className="mr-2 h-4 w-4" />
                 Novo Treino

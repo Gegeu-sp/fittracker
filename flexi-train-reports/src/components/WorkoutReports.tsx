@@ -1,5 +1,27 @@
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import {
+  Activity,
+  ArrowUpRight,
+  Award,
+  BarChart3,
+  Calendar,
+  PieChart,
+  Target,
+  TrendingUp,
+  Users,
+} from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Select,
@@ -8,103 +30,58 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { 
-  TrendingUp, 
-  Calendar, 
-  Target, 
-  Award,
-  BarChart3,
-  PieChart,
-  Activity,
-  Users
-} from "lucide-react";
+import { ModernChartTooltip } from "@/components/charts/ChartTheme";
+import { useChartTheme } from "@/hooks/useChartTheme";
 import { toast } from "@/hooks/use-toast";
-import { getWorkouts, type WorkoutWithDetails } from "@/services/apiWorkouts";
+import { computeReportsSummary } from "@/lib/dashboardMetrics";
+import { formatDateDisplay } from "@/lib/utils";
+import { getWorkouts } from "@/services/apiWorkouts";
 import { getAlunos } from "@/services/apiAlunos";
-import type { Database } from "@/integrations/supabase/types";
-
-type AlunoRow = Database['public']['Tables']['alunos']['Row'];
 
 const WorkoutReports = () => {
-  const [workouts, setWorkouts] = useState<WorkoutWithDetails[]>([]);
-  const [alunos, setAlunos] = useState<AlunoRow[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const navigate = useNavigate();
+  const { tokens: chartTokens } = useChartTheme();
   const [selectedPeriod, setSelectedPeriod] = useState("30");
 
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        setIsLoading(true);
-        const [workoutsData, alunosData] = await Promise.all([
-          getWorkouts(),
-          getAlunos()
-        ]);
-        setWorkouts(workoutsData);
-        setAlunos(alunosData);
-      } catch (error) {
-        console.error('Erro ao carregar dados:', error);
-        toast({
-          title: "Erro",
-          description: "Não foi possível carregar os dados dos relatórios.",
-          variant: "destructive"
-        });
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    
-    loadData();
-  }, []);
-
-  // Filter workouts by selected period
-  const filteredWorkouts = workouts.filter(workout => {
-    const workoutDate = new Date(workout.data_treino);
-    const today = new Date();
-    const daysAgo = new Date(today.getTime() - parseInt(selectedPeriod) * 24 * 60 * 60 * 1000);
-    return workoutDate >= daysAgo;
+  const {
+    data: workouts = [],
+    isLoading: isLoadingWorkouts,
+    isError: isWorkoutsError,
+  } = useQuery({
+    queryKey: ["workouts"],
+    queryFn: getWorkouts,
   });
 
-  // Calculate metrics
-  const totalWorkouts = filteredWorkouts.length;
-  const totalVolume = filteredWorkouts.reduce((sum, w) => sum + Number(w.volume_total), 0);
-  const totalExercises = filteredWorkouts.reduce((sum, w) => sum + w.total_exercicios, 0);
-  const totalSets = filteredWorkouts.reduce((sum, w) => sum + w.total_series, 0);
-  const avgVolumePerWorkout = totalWorkouts > 0 ? totalVolume / totalWorkouts : 0;
+  const {
+    data: alunos = [],
+    isLoading: isLoadingAlunos,
+    isError: isAlunosError,
+  } = useQuery({
+    queryKey: ["students"],
+    queryFn: getAlunos,
+  });
 
-  // Most active students
-  const studentStats = alunos.map(aluno => {
-    const studentWorkouts = filteredWorkouts.filter(w => w.aluno_id === aluno.id);
-    const studentVolume = studentWorkouts.reduce((sum, w) => sum + Number(w.volume_total), 0);
-    return {
-      ...aluno,
-      workoutCount: studentWorkouts.length,
-      totalVolume: studentVolume
-    };
-  }).sort((a, b) => b.workoutCount - a.workoutCount);
+  useEffect(() => {
+    if (isWorkoutsError || isAlunosError) {
+      toast({
+        title: "Erro",
+        description: "Não foi possível carregar os dados dos relatórios.",
+        variant: "destructive",
+      });
+    }
+  }, [isWorkoutsError, isAlunosError]);
 
-  // Most popular exercises
-  const exerciseStats = filteredWorkouts.reduce((acc, workout) => {
-    workout.exercises.forEach(exercise => {
-      if (!acc[exercise.nome]) {
-        acc[exercise.nome] = 0;
-      }
-      acc[exercise.nome]++;
-    });
-    return acc;
-  }, {} as Record<string, number>);
+  const summary = useMemo(
+    () => computeReportsSummary(alunos, workouts, Number(selectedPeriod)),
+    [alunos, workouts, selectedPeriod],
+  );
 
-  const topExercises = Object.entries(exerciseStats)
-    .sort(([,a], [,b]) => b - a)
-    .slice(0, 5);
-
-  if (isLoading) {
+  if (isLoadingWorkouts || isLoadingAlunos) {
     return (
       <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center py-12">
-            <Activity className="h-12 w-12 mx-auto animate-spin mb-4 text-primary" />
-            <p className="text-muted-foreground">Carregando relatórios...</p>
-          </div>
+        <div className="max-w-7xl mx-auto text-center py-12">
+          <Activity className="h-12 w-12 mx-auto animate-spin mb-4 text-primary" />
+          <p className="text-muted-foreground">Carregando relatórios...</p>
         </div>
       </div>
     );
@@ -121,17 +98,18 @@ const WorkoutReports = () => {
             </span>
             Relatórios de Performance
           </h1>
-          <p className="text-sm sm:text-base text-muted-foreground">
-            Análise detalhada do desempenho dos treinos e alunos
+          <p className="text-sm sm:text-base text-muted-foreground metric-number">
+            Consolidação operacional no fuso local ({formatDateDisplay(summary.startDate)} até{" "}
+            {formatDateDisplay(summary.endDate)}).
           </p>
         </div>
 
         {/* Period Filter */}
         <Card className="card-fitness">
           <CardContent className="pt-6">
-            <div className="flex items-center gap-4">
-              <Calendar className="h-5 w-5 text-primary" />
-              <label className="text-sm font-medium">Período de análise:</label>
+            <div className="flex flex-wrap items-center gap-4">
+              <Calendar className="h-5 w-5 text-primary shrink-0" />
+              <span className="text-sm font-medium">Período de análise:</span>
               <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
                 <SelectTrigger className="w-48">
                   <SelectValue />
@@ -148,144 +126,254 @@ const WorkoutReports = () => {
         </Card>
 
         {/* Main Metrics */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           <Card className="card-fitness">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <Target className="h-4 w-4" />
-                Total de Treinos
+                <Target className="h-4 w-4 text-primary" />
+                Total de Sessões
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-primary metric-number">{totalWorkouts}</div>
+              <div className="text-3xl font-bold text-primary metric-number">
+                {summary.totalWorkouts}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1 metric-number">
+                Média de {summary.avgSessionsPerWeek.toFixed(1).replace(".", ",")} aulas/sem
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="card-fitness">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <Users className="h-4 w-4 text-primary" />
+                Alunos que Treinaram
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold text-primary metric-number">
+                {summary.studentsTrainedCount}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1 metric-number">
+                de {summary.totalRegisteredStudents} cadastrados
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="card-fitness">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <Activity className="h-4 w-4 text-primary" />
+                Exercícios Prescritos
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold text-primary metric-number">
+                {summary.totalExercises}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1 metric-number">
+                {summary.totalSets} séries executadas
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="card-fitness">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-primary" />
+                Semanas com Registro
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold text-primary metric-number">
+                {summary.weeklySessionsSeries.length}
+              </div>
               <p className="text-xs text-muted-foreground mt-1">
                 nos últimos {selectedPeriod} dias
               </p>
             </CardContent>
           </Card>
-
-          <Card className="card-fitness">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <TrendingUp className="h-4 w-4" />
-                Volume Total
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-primary metric-number">{totalVolume.toFixed(1)} kg</div>
-              <p className="text-xs text-muted-foreground mt-1 metric-number">
-                Média: {avgVolumePerWorkout.toFixed(1)} kg/treino
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="card-fitness">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <Activity className="h-4 w-4" />
-                Exercícios Realizados
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-primary metric-number">{totalExercises}</div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {totalSets} séries totais
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="card-fitness">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <Users className="h-4 w-4" />
-                Alunos Ativos
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-primary">
-                {studentStats.filter(s => s.workoutCount > 0).length}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                de {alunos.length} cadastrados
-              </p>
-            </CardContent>
-          </Card>
         </div>
 
-        {/* Top Students */}
+        {/* Weekly Trend Chart */}
+        <Card className="card-fitness">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              Tendência Semanal de Aulas Realizadas
+            </CardTitle>
+            <CardDescription>
+              Evolução real de sessões aplicadas por semana e alunos atendidos no período selecionado.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {summary.weeklySessionsSeries.length > 0 ? (
+              <div className="h-[280px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={summary.weeklySessionsSeries}
+                    margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
+                  >
+                    <defs>
+                      <linearGradient id="reportsWeeklyGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={chartTokens.primary} stopOpacity={0.95} />
+                        <stop offset="100%" stopColor={chartTokens.primary} stopOpacity={0.35} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke={chartTokens.gridStroke}
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="weekLabel"
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      stroke={chartTokens.axisTickColor}
+                      tick={{ fill: chartTokens.axisTickColor, fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <Tooltip
+                      cursor={{ fill: chartTokens.cursorFill }}
+                      content={
+                        <ModernChartTooltip
+                          labelFormatter={(label, payload) => {
+                            const row = payload[0]?.payload;
+                            if (!row) return `Semana ${String(label)}`;
+                            return `Semana de ${String(row.weekLabel ?? label)} (${Number(row.uniqueStudents ?? 0)} aluno(s))`;
+                          }}
+                          valueFormatter={(value) => {
+                            const count = Number(value);
+                            return `${count} ${count === 1 ? "aula" : "aulas"}`;
+                          }}
+                        />
+                      }
+                    />
+                    <Bar
+                      dataKey="sessions"
+                      name="Sessões"
+                      fill="url(#reportsWeeklyGrad)"
+                      radius={[8, 8, 0, 0]}
+                      maxBarSize={48}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="text-center py-10 text-muted-foreground">
+                <BarChart3 className="h-10 w-10 mx-auto mb-3 opacity-50" />
+                <p className="text-sm">
+                  Nenhuma sessão registrada nos últimos {selectedPeriod} dias.
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Rankings */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Card className="card-fitness">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-lg">
                 <Award className="h-5 w-5 text-primary" />
-                Alunos Mais Ativos
+                Alunos Mais Assíduos no Período
               </CardTitle>
+              <CardDescription>
+                Clique em um aluno para abrir sua análise individual completa.
+              </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              {studentStats.slice(0, 5).map((student, index) => (
-                <div key={student.id} className="flex items-center justify-between p-3 bg-background/50 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/20 text-primary font-bold text-sm">
-                      {index + 1}
+            <CardContent className="space-y-3">
+              {summary.topActiveStudents.length > 0 ? (
+                summary.topActiveStudents.slice(0, 6).map((student, index) => (
+                  <button
+                    key={student.id}
+                    type="button"
+                    onClick={() => navigate(`/students/${student.id}`)}
+                    className="w-full text-left flex items-center justify-between p-3 bg-muted/40 border border-border/60 rounded-xl hover:border-primary/40 hover:bg-muted/70 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/15 text-primary font-bold text-sm shrink-0 metric-number">
+                        {index + 1}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-medium text-foreground truncate">
+                          {student.nome}
+                        </p>
+                        <p className="text-xs text-muted-foreground metric-number">
+                          {student.workoutCount}{" "}
+                          {student.workoutCount === 1 ? "treino" : "treinos"}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-medium text-foreground">{student.nome}</p>
-                      <p className="text-sm text-muted-foreground">{student.workoutCount} treinos</p>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="text-right metric-number">
+                        <p className="text-sm font-semibold text-primary">
+                          {student.totalVolume.toLocaleString("pt-BR")} kg
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          volume individual
+                        </p>
+                      </div>
+                      <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
                     </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-medium text-primary">{student.totalVolume.toFixed(1)} kg</p>
-                    <p className="text-xs text-muted-foreground">volume total</p>
-                  </div>
-                </div>
-              ))}
+                  </button>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  Nenhum aluno com treinos neste período.
+                </p>
+              )}
             </CardContent>
           </Card>
 
-          {/* Top Exercises */}
           <Card className="card-fitness">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-lg">
                 <PieChart className="h-5 w-5 text-primary" />
-                Exercícios Mais Populares
+                Exercícios Mais Prescritos
               </CardTitle>
+              <CardDescription>
+                Consolidado ignorando diferenças de maiúsculas e espaços extras.
+              </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              {topExercises.map(([exercise, count], index) => (
-                <div key={exercise} className="flex items-center justify-between p-3 bg-background/50 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/20 text-primary font-bold text-sm">
-                      {index + 1}
+            <CardContent className="space-y-3">
+              {summary.topExercises.length > 0 ? (
+                summary.topExercises.map((exercise, index) => (
+                  <div
+                    key={exercise.name}
+                    className="flex items-center justify-between p-3 bg-muted/40 border border-border/60 rounded-xl"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/15 text-primary font-bold text-sm shrink-0 metric-number">
+                        {index + 1}
+                      </div>
+                      <p className="font-medium text-foreground truncate">
+                        {exercise.name}
+                      </p>
                     </div>
-                    <p className="font-medium text-foreground">{exercise}</p>
+                    <Badge
+                      variant="outline"
+                      className="bg-primary/10 text-primary border-primary/30 metric-number shrink-0"
+                    >
+                      {exercise.count}x
+                    </Badge>
                   </div>
-                  <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30">
-                    {count}x
-                  </Badge>
-                </div>
-              ))}
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  Nenhum exercício prescrito neste período.
+                </p>
+              )}
             </CardContent>
           </Card>
         </div>
-
-        {/* Weekly Trend (placeholder for future chart implementation) */}
-        <Card className="card-fitness">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-primary" />
-              Tendência de Atividade
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-center py-8">
-            <BarChart3 className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
-            <p className="text-muted-foreground">
-              Gráficos detalhados em desenvolvimento
-            </p>
-            <p className="text-sm text-muted-foreground mt-2">
-              Em breve: gráficos de evolução, comparativos e análises avançadas
-            </p>
-          </CardContent>
-        </Card>
       </div>
     </div>
   );

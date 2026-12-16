@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { getScopedStorageKey } from "@/lib/authValidation";
 import { getAlunos } from "@/services/apiAlunos";
 import { createWorkout, updateWorkout } from "@/services/apiWorkouts";
+import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
 import { sendWorkoutImage } from "@/services/apiWhatsapp";
 import { formatDateDisplay } from "@/lib/utils";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
@@ -60,6 +61,7 @@ const WorkoutParser = () => {
   const [dataTreino, setDataTreino] = useState(() => formatLocalIsoDate(new Date()));
   const [tipoTreino, setTipoTreino] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingObservacoes, setEditingObservacoes] = useState<string | undefined>(undefined);
 
   const { data: alunos = [], isError: isStudentsError } = useQuery({
     queryKey: ["students"],
@@ -92,6 +94,7 @@ const WorkoutParser = () => {
     if (state?.editWorkout) {
       const workout = state.editWorkout;
       setEditingId(workout.id);
+      setEditingObservacoes(workout.observacoes ?? undefined);
       setSelectedAlunoId(workout.aluno_id);
       setDataTreino(workout.data_treino);
       setTipoTreino(workout.tipo_treino || "");
@@ -109,6 +112,7 @@ const WorkoutParser = () => {
     if (state?.prefillParser) {
       const prefill = state.prefillParser;
       setEditingId(null);
+      setEditingObservacoes(undefined);
       setSelectedAlunoId(prefill.alunoId);
       setDataTreino(prefill.dataTreino || formatLocalIsoDate(new Date()));
       setTipoTreino(prefill.tipoTreino || "");
@@ -190,6 +194,7 @@ const WorkoutParser = () => {
           alunoId: selectedAlunoId,
           dataTreino,
           tipoTreino: tipoTreino || undefined,
+          observacoes: editingObservacoes,
           exercises: exercisesData,
         });
       } else {
@@ -201,7 +206,7 @@ const WorkoutParser = () => {
         });
       }
 
-      await queryClient.invalidateQueries({ queryKey: ["workouts"] });
+      await invalidateTrainingQueries(queryClient, selectedAlunoId);
 
       toast({
         title: editingId ? "Treino atualizado!" : "Treino salvo com sucesso!",
@@ -213,6 +218,7 @@ const WorkoutParser = () => {
       setSelectedAlunoId("");
       setTipoTreino("");
       setEditingId(null);
+      setEditingObservacoes(undefined);
       setDataTreino(formatLocalIsoDate(new Date()));
     } catch (error) {
       console.error("Erro ao salvar treino:", error);

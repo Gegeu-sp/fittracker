@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Timer } from "lucide-react";
 import { INITIAL_HR_SUMMARY, type HeartRateSessionSummary } from "@/lib/heartRateBluetooth";
 import SessionTimerCard from "./session/SessionTimerCard";
@@ -6,8 +7,19 @@ import HeartRateBluetoothCard from "./session/HeartRateBluetoothCard";
 import SessionParserSection from "./session/SessionParserSection";
 
 const WorkoutSession = () => {
+  const location = useLocation();
   const elapsedSecondsRef = useRef<number>(0);
   const hrSummaryRef = useRef<HeartRateSessionSummary>(INITIAL_HR_SUMMARY);
+  const [resetSignal, setResetSignal] = useState(0);
+  const [preselectedAlunoId, setPreselectedAlunoId] = useState<string>("");
+
+  useEffect(() => {
+    const state = location.state as { preselectedAlunoId?: string } | null;
+    if (state?.preselectedAlunoId) {
+      setPreselectedAlunoId(state.preselectedAlunoId);
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
 
   return (
     <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">
@@ -27,14 +39,22 @@ const WorkoutSession = () => {
 
         {/* Painéis ao vivo (isolados para não interferir na digitação do Parser) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-          <SessionTimerCard elapsedSecondsRef={elapsedSecondsRef} />
-          <HeartRateBluetoothCard hrSummaryRef={hrSummaryRef} />
+          <SessionTimerCard
+            elapsedSecondsRef={elapsedSecondsRef}
+            resetSignal={resetSignal}
+          />
+          <HeartRateBluetoothCard
+            hrSummaryRef={hrSummaryRef}
+            resetSignal={resetSignal}
+          />
         </div>
 
         {/* Parser Inteligente de Treinos + Quantificação + Salvamento por Aluno */}
         <SessionParserSection
           elapsedSecondsRef={elapsedSecondsRef}
           hrSummaryRef={hrSummaryRef}
+          initialAlunoId={preselectedAlunoId}
+          onWorkoutSaved={() => setResetSignal((prev) => prev + 1)}
         />
       </div>
     </div>

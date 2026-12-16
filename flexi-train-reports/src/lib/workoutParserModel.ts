@@ -36,6 +36,7 @@ export interface EditWorkoutState {
   aluno_id: string;
   data_treino: string;
   tipo_treino?: string | null;
+  observacoes?: string | null;
   exercises: SerializableExercise[];
 }
 

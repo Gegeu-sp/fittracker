@@ -1,5 +1,19 @@
-const BASE_URL = "http://localhost:8082";
-export const API_KEY = "treino_master_key_2025";
+const RAW_BASE_URL = (import.meta.env.VITE_WHATSAPP_API_URL || "").trim();
+const BASE_URL = RAW_BASE_URL.replace(/\/+$/, "");
+const API_KEY = (import.meta.env.VITE_WHATSAPP_API_KEY || "").trim();
+
+export function isWhatsappConfigured(): boolean {
+  return Boolean(BASE_URL && API_KEY);
+}
+
+function assertWhatsappConfigured(): { baseUrl: string; apiKey: string } {
+  if (!BASE_URL || !API_KEY) {
+    throw new Error(
+      "Integração WhatsApp não configurada neste ambiente (defina VITE_WHATSAPP_API_URL e VITE_WHATSAPP_API_KEY).",
+    );
+  }
+  return { baseUrl: BASE_URL, apiKey: API_KEY };
+}
 
 function normalizeBrazilPhone(phone: string): string {
   const digits = phone.replace(/[^\d]/g, "");
@@ -7,12 +21,13 @@ function normalizeBrazilPhone(phone: string): string {
 }
 
 export async function createInstance(name: string): Promise<unknown> {
-  const res = await fetch(`${BASE_URL}/instance/create`, {
+  const { baseUrl, apiKey } = assertWhatsappConfigured();
+  const res = await fetch(`${baseUrl}/instance/create`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      apikey: API_KEY,
-    } as Record<string, string>,
+      apikey: apiKey,
+    },
     body: JSON.stringify({ instanceName: name }),
   });
   if (!res.ok) throw new Error(`Falha ao criar instância: ${res.status}`);
@@ -20,8 +35,9 @@ export async function createInstance(name: string): Promise<unknown> {
 }
 
 export async function connectInstance(name: string): Promise<string> {
-  const res = await fetch(`${BASE_URL}/instance/connect/${encodeURIComponent(name)}`, {
-    headers: { apikey: API_KEY } as Record<string, string>,
+  const { baseUrl, apiKey } = assertWhatsappConfigured();
+  const res = await fetch(`${baseUrl}/instance/connect/${encodeURIComponent(name)}`, {
+    headers: { apikey: apiKey },
   });
   if (!res.ok) throw new Error(`Falha ao conectar instância: ${res.status}`);
   const data = await res.json();
@@ -34,15 +50,16 @@ export async function sendWorkoutImage(
   instance: string,
   phone: string,
   base64Image: string,
-  caption: string
+  caption: string,
 ): Promise<unknown> {
+  const { baseUrl, apiKey } = assertWhatsappConfigured();
   const cleanedPhone = normalizeBrazilPhone(phone);
-  const res = await fetch(`${BASE_URL}/message/sendMedia`, {
+  const res = await fetch(`${baseUrl}/message/sendMedia`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      apikey: API_KEY,
-    } as Record<string, string>,
+      apikey: apiKey,
+    },
     body: JSON.stringify({
       instance,
       phone: cleanedPhone,

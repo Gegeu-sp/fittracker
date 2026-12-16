@@ -24,6 +24,7 @@ import {
   Target,
   Timer,
   User,
+  ShieldAlert,
 } from "lucide-react";
 import { useMetrics } from "@/hooks/useMetrics";
 import { useAuth } from "@/hooks/useAuth";
@@ -77,7 +78,12 @@ const AppSidebar = () => {
   const { isMobile, setOpenMobile } = useSidebar();
   const location = useLocation();
   const currentPath = location.pathname;
-  const { activeStudents, weeklyWorkouts, monthlyGrowth, loading } = useMetrics();
+  const {
+    activeStudents,
+    sessionsLast7Days,
+    attentionStudentCount,
+    loading,
+  } = useMetrics();
   const { identity } = useAuth();
 
   const isActive = (path: string) => {
@@ -184,26 +190,28 @@ const AppSidebar = () => {
                 <div className="flex items-center gap-2 mb-1">
                   <Target className="h-4 w-4 text-primary flex-shrink-0" />
                   <span className="text-sm font-medium text-sidebar-foreground min-w-0 truncate">
-                    Esta Semana
+                    Aulas (7 dias)
                   </span>
                 </div>
                 <div className="text-xl font-bold text-primary metric-number">
-                  {loading ? "..." : weeklyWorkouts}
+                  {loading ? "..." : sessionsLast7Days}
                 </div>
-                <div className="text-xs text-sidebar-foreground/60">treinos</div>
+                <div className="text-xs text-sidebar-foreground/60">sessões</div>
               </div>
 
               <div className="bg-sidebar-accent/35 p-3 rounded-xl border border-sidebar-border">
                 <div className="flex items-center gap-2 mb-1">
-                  <TrendingUp className="h-4 w-4 text-success flex-shrink-0" />
+                  <ShieldAlert className="h-4 w-4 text-amber-500 flex-shrink-0" />
                   <span className="text-sm font-medium text-sidebar-foreground min-w-0 truncate">
-                    Progresso
+                    Em Atenção
                   </span>
                 </div>
-                <div className="text-xl font-bold text-success metric-number">
-                  {loading ? "..." : monthlyGrowth > 0 ? `+${monthlyGrowth}%` : `${monthlyGrowth}%`}
+                <div className="text-xl font-bold text-amber-600 dark:text-amber-400 metric-number">
+                  {loading ? "..." : attentionStudentCount}
                 </div>
-                <div className="text-xs text-sidebar-foreground/60">vs semana ant.</div>
+                <div className="text-xs text-sidebar-foreground/60">
+                  {attentionStudentCount > 0 ? "alunos ativos" : "tudo em dia"}
+                </div>
               </div>
             </div>
           </SidebarGroupContent>

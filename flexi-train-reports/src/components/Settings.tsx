@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { MessageSquare, Palette, QrCode, Smartphone } from "lucide-react";
+import { Info, MessageSquare, Palette, QrCode, Smartphone } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -9,7 +11,11 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
-import { createInstance, connectInstance } from "@/services/apiWhatsapp";
+import {
+  connectInstance,
+  createInstance,
+  isWhatsappConfigured,
+} from "@/services/apiWhatsapp";
 import { useAuth } from "@/hooks/useAuth";
 import { getScopedStorageKey } from "@/lib/authValidation";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -18,11 +24,12 @@ const Settings = () => {
   const { user } = useAuth();
   const [qrBase64, setQrBase64] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const whatsappConfigured = isWhatsappConfigured();
 
   const handleConnectWhatsapp = async () => {
     try {
       setIsLoading(true);
-      const instanceName = "Personal";
+      const instanceName = user ? `Personal_${user.id.slice(0, 8)}` : "Personal";
       await createInstance(instanceName);
       const base64 = await connectInstance(instanceName);
       setQrBase64(base64);
@@ -37,7 +44,10 @@ const Settings = () => {
     } catch (error) {
       toast({
         title: "Erro ao conectar WhatsApp",
-        description: "Verifique o servidor Evolution API (porta 8082).",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Verifique a disponibilidade do servidor Evolution API.",
         variant: "destructive",
       });
     } finally {
@@ -53,7 +63,7 @@ const Settings = () => {
             Configurações
           </h1>
           <p className="text-sm text-muted-foreground">
-            Personalize a aparência do FitTracker Pro e gerencie sua integração com o WhatsApp.
+            Personalize a aparência do FitTracker Pro e gerencie sua integração opcional com o WhatsApp.
           </p>
         </div>
 
@@ -78,32 +88,57 @@ const Settings = () => {
         {/* Integração WhatsApp */}
         <Card className="card-fitness">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-success/15 text-success">
-                <MessageSquare className="h-4 w-4" />
-              </span>
-              Integração WhatsApp
-            </CardTitle>
-            <CardDescription>
-              Conecte a instância da Evolution API para enviar treinos e relatórios diretamente aos alunos.
-            </CardDescription>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-success/15 text-success">
+                    <MessageSquare className="h-4 w-4" />
+                  </span>
+                  Integração WhatsApp
+                </CardTitle>
+                <CardDescription>
+                  Conecte sua instância externa da Evolution API para enviar cartões de treino aos alunos.
+                </CardDescription>
+              </div>
+              <Badge
+                variant="outline"
+                className={
+                  whatsappConfigured
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                }
+              >
+                {whatsappConfigured ? "Servidor configurado" : "Não configurado"}
+              </Badge>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
+            {!whatsappConfigured && (
+              <Alert>
+                <Info className="h-4 w-4" />
+                <AlertTitle>Integração opcional não configurada</AlertTitle>
+                <AlertDescription className="text-xs">
+                  Para habilitar o envio direto via WhatsApp neste ambiente, configure as variáveis{" "}
+                  <code>VITE_WHATSAPP_API_URL</code> e <code>VITE_WHATSAPP_API_KEY</code> com sua instância Evolution API em HTTPS. As demais funcionalidades do app operam normalmente sem esta integração.
+                </AlertDescription>
+              </Alert>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/75 bg-muted/40 p-4">
               <div className="flex items-center gap-3">
                 <Smartphone className="h-5 w-5 text-muted-foreground shrink-0" />
                 <div>
                   <p className="text-sm font-medium text-foreground">
-                    Instância Personal
+                    Instância do Professor
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Gere o QR Code abaixo e escaneie pelo aplicativo do WhatsApp.
+                    Gere o QR Code e escaneie pelo aplicativo do WhatsApp.
                   </p>
                 </div>
               </div>
               <Button
                 onClick={handleConnectWhatsapp}
-                disabled={isLoading}
+                disabled={isLoading || !whatsappConfigured}
                 className="btn-fitness px-5 py-2.5"
               >
                 <QrCode className="mr-2 h-4 w-4" />

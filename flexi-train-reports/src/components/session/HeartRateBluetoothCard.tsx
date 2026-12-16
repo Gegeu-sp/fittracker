@@ -9,15 +9,26 @@ import type { HeartRateSessionSummary } from "@/lib/heartRateBluetooth";
 
 interface HeartRateBluetoothCardProps {
   hrSummaryRef: MutableRefObject<HeartRateSessionSummary>;
+  resetSignal?: number;
 }
 
-const HeartRateBluetoothCard = ({ hrSummaryRef }: HeartRateBluetoothCardProps) => {
+const HeartRateBluetoothCard = ({
+  hrSummaryRef,
+  resetSignal = 0,
+}: HeartRateBluetoothCardProps) => {
   const { status, deviceName, summary, errorMessage, connect, disconnect, resetSummary } =
     useBluetoothHeartRate();
 
   useEffect(() => {
     hrSummaryRef.current = summary;
   }, [summary, hrSummaryRef]);
+
+  useEffect(() => {
+    if (resetSignal > 0) {
+      resetSummary();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetSignal]);
 
   const statusLabel =
     status === "connected"

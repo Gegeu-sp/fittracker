@@ -19,6 +19,7 @@ import { toast } from "@/hooks/use-toast";
 import { getAlunos } from "@/services/apiAlunos";
 import { createWorkout } from "@/services/apiWorkouts";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
+import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
 import { buildSessionNotes } from "@/lib/sessionTimers";
 import { getExerciseTotalReps, parseWorkoutTextModel } from "@/lib/workoutParserModel";
 import type { HeartRateSessionSummary } from "@/lib/heartRateBluetooth";
@@ -26,6 +27,8 @@ import type { HeartRateSessionSummary } from "@/lib/heartRateBluetooth";
 interface SessionParserSectionProps {
   elapsedSecondsRef: MutableRefObject<number>;
   hrSummaryRef: MutableRefObject<HeartRateSessionSummary>;
+  initialAlunoId?: string;
+  onWorkoutSaved?: () => void;
 }
 
 const SESSION_EXAMPLE_TEXT = `Agachamento livre
@@ -43,11 +46,19 @@ Rosca direta unil.
 const SessionParserSection = ({
   elapsedSecondsRef,
   hrSummaryRef,
+  initialAlunoId,
+  onWorkoutSaved,
 }: SessionParserSectionProps) => {
   const queryClient = useQueryClient();
 
   const [selectedAlunoId, setSelectedAlunoId] = useState("");
   const [dataTreino, setDataTreino] = useState(() => formatLocalIsoDate(new Date()));
+
+  useEffect(() => {
+    if (initialAlunoId) {
+      setSelectedAlunoId(initialAlunoId);
+    }
+  }, [initialAlunoId]);
   const [tipoTreino, setTipoTreino] = useState("");
   const [workoutText, setWorkoutText] = useState("");
   const [manualNotes, setManualNotes] = useState("");
@@ -121,11 +132,12 @@ const SessionParserSection = ({
         exercises: exercisesData,
       });
 
-      await queryClient.invalidateQueries({ queryKey: ["workouts"] });
+      await invalidateTrainingQueries(queryClient, selectedAlunoId);
+      onWorkoutSaved?.();
 
       toast({
         title: "Treino da sessão salvo!",
-        description: `Treino vinculado a ${selectedAluno?.nome ?? "aluno"} registrado no histórico.`,
+        description: `Treino vinculado a ${selectedAluno?.nome ?? "aluno"} registrado no histórico. Cronômetro e BPM zerados para o próximo atendimento.`,
       });
 
       setWorkoutText("");

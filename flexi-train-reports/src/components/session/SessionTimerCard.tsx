@@ -12,15 +12,28 @@ import { parseRestDurationInput, REST_PRESETS_SECONDS } from "@/lib/sessionTimer
 
 interface SessionTimerCardProps {
   elapsedSecondsRef: MutableRefObject<number>;
+  resetSignal?: number;
 }
 
-const SessionTimerCard = ({ elapsedSecondsRef }: SessionTimerCardProps) => {
+const SessionTimerCard = ({
+  elapsedSecondsRef,
+  resetSignal = 0,
+}: SessionTimerCardProps) => {
   const { session, rest } = useSessionTimers(60);
   const [restInputValue, setRestInputValue] = useState("60");
 
   useEffect(() => {
     elapsedSecondsRef.current = session.elapsedSeconds;
   }, [session.elapsedSeconds, elapsedSecondsRef]);
+
+  useEffect(() => {
+    if (resetSignal > 0) {
+      session.reset();
+      rest.reset();
+      elapsedSecondsRef.current = 0;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetSignal]);
 
   const progressPercentage =
     rest.configuredSeconds > 0
