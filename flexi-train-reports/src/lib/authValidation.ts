@@ -173,7 +173,10 @@ export function translateAuthError(
     message.includes("network request failed") ||
     message.includes("fetch")
   ) {
-    return "Falha de conexão. Verifique sua internet e tente novamente.";
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return "Falha de conexão. Você parece estar sem internet. Reconecte e tente novamente.";
+    }
+    return "Falha de conexão com o servidor. Verifique sua internet ou tente novamente em instantes (o serviço pode estar temporariamente indisponível).";
   }
 
   if (context === "signup") {
