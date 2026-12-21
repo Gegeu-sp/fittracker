@@ -1,5 +1,6 @@
 import { getScopedStorageKey } from "@/lib/authValidation";
 import { getExerciseTotalReps, type ParsedWorkout } from "@/lib/workoutParserModel";
+import { formatIntegerPtBr, formatKg } from "@/lib/numberFormat";
 
 export const WORKOUT_CARD_PREFS_SCHEMA_VERSION = 1;
 const WORKOUT_CARD_PREFS_SUFFIX = "workout_card_prefs";
@@ -308,18 +309,18 @@ export function formatWorkoutShareText(params: {
 
   parsedWorkout.exercises.forEach((exercise, idx) => {
     const totalReps = getExerciseTotalReps(exercise);
-    const vol = Math.round(exercise.totalVolume).toLocaleString("pt-BR");
+    const vol = formatKg(exercise.totalVolume);
     lines.push(
-      `${idx + 1}. ${exercise.name} (${exercise.totalSets}s • ${totalReps}r • ${vol} kg)`,
+      `${idx + 1}. ${exercise.name} (${formatIntegerPtBr(exercise.totalSets)}s • ${formatIntegerPtBr(totalReps)}r • ${vol})`,
     );
     exercise.details.forEach((detail) => {
-      lines.push(`   • ${detail.sets}x${detail.reps} × ${detail.weight} kg`);
+      lines.push(`   • ${detail.sets}x${detail.reps} × ${formatKg(detail.weight)}`);
     });
   });
 
   lines.push("");
   lines.push(
-    `Resumo: ${parsedWorkout.exercises.length} exercício(s) • ${parsedWorkout.totalSets} séries • ${parsedWorkout.totalReps.toLocaleString("pt-BR")} reps • ${Math.round(parsedWorkout.totalVolume).toLocaleString("pt-BR")} kg`,
+    `Resumo: ${formatIntegerPtBr(parsedWorkout.exercises.length)} exercício(s) • ${formatIntegerPtBr(parsedWorkout.totalSets)} séries • ${formatIntegerPtBr(parsedWorkout.totalReps)} reps • ${formatKg(parsedWorkout.totalVolume)}`,
   );
 
   if (brandHandle?.trim()) {

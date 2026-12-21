@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
+import { formatDecimalPtBr, formatKg } from "@/lib/numberFormat";
 import {
   Activity,
   AlertTriangle,
@@ -498,7 +499,7 @@ const Dashboard = () => {
                               : "Sem registro"}
                           </TableCell>
                           <TableCell className="text-right text-xs font-medium metric-number">
-                            {row.weeklyFrequency28d.toFixed(1).replace(".", ",")}x/sem
+                            {formatDecimalPtBr(row.weeklyFrequency28d, 1)}x/sem
                           </TableCell>
                           <TableCell>
                             <Badge
@@ -506,7 +507,7 @@ const Dashboard = () => {
                               className={`text-xs metric-number ${getAcwrBadgeClass(row.acwrStatus.key)}`}
                             >
                               {row.acwrStatus.value !== null
-                                ? `${row.acwrStatus.value.toFixed(2).replace(".", ",")} • ${row.acwrStatus.label}`
+                                ? `${formatDecimalPtBr(row.acwrStatus.value, 2)} • ${row.acwrStatus.label}`
                                 : row.acwrStatus.label}
                             </Badge>
                           </TableCell>
@@ -679,7 +680,7 @@ const Dashboard = () => {
                     <div className="text-right shrink-0 metric-number">
                       <p className="text-xs text-muted-foreground">{activity.date}</p>
                       <p className="font-bold text-primary">
-                        {activity.volume.toLocaleString("pt-BR")} kg
+                        {formatKg(activity.volume)}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {activity.exercises} exercícios

@@ -1,6 +1,7 @@
 import { Copy, Clock, Dumbbell, HeartPulse } from "lucide-react";
 import type { NormalizedSession } from "@/lib/studentAnalytics";
 import { formatDateDisplay } from "@/lib/utils";
+import { formatDecimalPtBr, formatKg } from "@/lib/numberFormat";
 import type { WorkoutWithDetails } from "@/services/apiWorkouts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export default function SessionDetailDrawer({
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-lg border border-border/60 bg-secondary/20 p-2.5 text-center">
               <div className="text-sm font-bold text-primary">
-                {Math.round(session.tonnageKg).toLocaleString("pt-BR")} kg
+                {formatKg(session.tonnageKg)}
               </div>
               <div className="text-[10px] uppercase text-muted-foreground">
                 Volume
@@ -57,7 +58,7 @@ export default function SessionDetailDrawer({
             <div className="rounded-lg border border-border/60 bg-secondary/20 p-2.5 text-center">
               <div className="text-sm font-bold">
                 {session.acwrAtDate !== null
-                  ? session.acwrAtDate.toFixed(2)
+                  ? formatDecimalPtBr(session.acwrAtDate, 2)
                   : "—"}
               </div>
               <div className="text-[10px] uppercase text-muted-foreground">
@@ -136,13 +137,12 @@ export default function SessionDetailDrawer({
 
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
                   <span>
-                    Volume: {Math.round(ex.tonnageKg).toLocaleString("pt-BR")}{" "}
-                    kg
+                    Volume: {formatKg(ex.tonnageKg)}
                   </span>
                   <span>
                     1RM est. sessão:{" "}
                     {ex.bestEstimated1RmKg > 0
-                      ? `${ex.bestEstimated1RmKg.toFixed(1)} kg`
+                      ? formatKg(ex.bestEstimated1RmKg)
                       : "—"}
                   </span>
                 </div>

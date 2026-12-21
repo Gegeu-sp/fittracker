@@ -5,6 +5,7 @@ import {
   type AcwrZoneStatus,
 } from "@/lib/studentAnalytics";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
+import { formatDecimalPtBr } from "@/lib/numberFormat";
 import type { Database } from "@/integrations/supabase/types";
 import type { WorkoutWithDetails } from "@/services/apiWorkouts";
 
@@ -337,7 +338,7 @@ export function computeDashboardOverview(
           fotoUrl: student.foto_url ?? null,
           type: "acwr_risk",
           severity: "danger",
-          title: `Pico agudo (ACWR ${analytics.acwrStatus.value.toFixed(2).replace(".", ",")})`,
+          title: `Pico agudo (ACWR ${formatDecimalPtBr(analytics.acwrStatus.value, 2)})`,
           detail: "Carga recente >1,5x acima da média crônica individual",
           daysSinceLastWorkout,
         });
@@ -353,7 +354,7 @@ export function computeDashboardOverview(
           fotoUrl: student.foto_url ?? null,
           type: "acwr_low",
           severity: "info",
-          title: `Ritmo reduzido (ACWR ${analytics.acwrStatus.value.toFixed(2).replace(".", ",")})`,
+          title: `Ritmo reduzido (ACWR ${formatDecimalPtBr(analytics.acwrStatus.value, 2)})`,
           detail: "Estímulo abaixo da base crônica (<0,8)",
           daysSinceLastWorkout,
         });

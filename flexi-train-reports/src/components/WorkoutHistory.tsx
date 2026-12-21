@@ -27,6 +27,7 @@ import { computeHistoryStats } from "@/lib/dashboardMetrics";
 import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
 import { formatDateDisplay } from "@/lib/utils";
+import { formatKg } from "@/lib/numberFormat";
 import ConfirmDialog from "./ConfirmDialog";
 
 const WorkoutHistory = () => {
@@ -174,10 +175,7 @@ const WorkoutHistory = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-primary metric-number">
-                {historyStats.totalVolume.toLocaleString("pt-BR", {
-                  minimumFractionDigits: 1,
-                  maximumFractionDigits: 1,
-                })}
+                {formatKg(historyStats.totalVolume, { suffix: false })}
               </div>
             </CardContent>
           </Card>
@@ -284,7 +282,7 @@ const WorkoutHistory = () => {
                       </div>
                       <div>
                         <div className="text-lg font-bold text-primary">
-                          {Number(workout.volume_total).toFixed(1)}
+                          {formatKg(Number(workout.volume_total), { suffix: false })}
                         </div>
                         <div className="text-xs text-muted-foreground">Volume (kg)</div>
                       </div>

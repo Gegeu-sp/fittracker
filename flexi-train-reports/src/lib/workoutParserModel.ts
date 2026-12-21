@@ -1,3 +1,5 @@
+import { formatIntegerPtBr, formatKg } from "@/lib/numberFormat";
+
 export interface ExerciseSet {
   sets: number;
   reps: number | string;
@@ -199,7 +201,7 @@ export const parseWorkoutTextModel = (text: string): ParsedWorkout => {
     totalSets,
     totalReps,
     totalVolume,
-    summary: `${exercises.length} exercícios • ${totalSets} séries • ${totalReps} repetições • ${totalVolume.toFixed(1)} kg volume total`,
+    summary: `${formatIntegerPtBr(exercises.length)} exercícios • ${formatIntegerPtBr(totalSets)} séries • ${formatIntegerPtBr(totalReps)} repetições • ${formatKg(totalVolume)} volume total`,
   };
 };
 

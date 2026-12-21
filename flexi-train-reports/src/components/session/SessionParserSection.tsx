@@ -35,6 +35,7 @@ import { formatLocalIsoDate } from "@/lib/weeklyVolume";
 import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
 import { buildSessionNotes } from "@/lib/sessionTimers";
 import { parseStudentObjectives } from "@/lib/studentObjectives";
+import { formatIntegerPtBr, formatKg } from "@/lib/numberFormat";
 import {
   findUnrecognizedWorkoutLines,
   getExerciseTotalReps,
@@ -617,7 +618,7 @@ const SessionParserSection = ({
                   </div>
                   <div className="bg-primary/10 p-3 rounded-lg text-center">
                     <div className="text-2xl font-bold text-primary">
-                      {parsedWorkout.totalReps.toLocaleString("pt-BR")}
+                      {formatIntegerPtBr(parsedWorkout.totalReps)}
                     </div>
                     <div className="text-xs text-muted-foreground">Repetições</div>
                   </div>
@@ -625,7 +626,7 @@ const SessionParserSection = ({
 
                 <div className="bg-fitness-gradient p-4 rounded-lg text-center tabular-nums">
                   <div className="text-3xl font-bold text-black">
-                    {parsedWorkout.totalVolume.toFixed(1)} kg
+                    {formatKg(parsedWorkout.totalVolume)}
                   </div>
                   <div className="text-sm text-black/80">Volume Total Quantificado</div>
                 </div>
@@ -655,8 +656,8 @@ const SessionParserSection = ({
                               variant="outline"
                               className="border-primary/30 text-primary shrink-0 tabular-nums"
                             >
-                              {exercise.totalSets}s • {totalRepsExercise}r •{" "}
-                              {exercise.totalVolume.toFixed(1)} kg
+                              {formatIntegerPtBr(exercise.totalSets)}s • {formatIntegerPtBr(totalRepsExercise)}r •{" "}
+                              {formatKg(exercise.totalVolume)}
                             </Badge>
                           </div>
 
@@ -688,11 +689,11 @@ const SessionParserSection = ({
                                       className="cursor-pointer select-none truncate"
                                     >
                                       {detail.sets} série{detail.sets > 1 ? "s" : ""} × {detail.reps} rep ×{" "}
-                                      {detail.weight} kg
+                                      {formatKg(detail.weight)}
                                     </label>
                                   </div>
                                   <span className="font-medium text-foreground/80 shrink-0">
-                                    = {detail.volume.toFixed(1)} kg
+                                    = {formatKg(detail.volume)}
                                   </span>
                                 </div>
                               );

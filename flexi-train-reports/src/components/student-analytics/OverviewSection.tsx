@@ -25,6 +25,13 @@ import type {
   VolumeMetric,
 } from "@/lib/studentAnalytics";
 import { formatDateDisplay } from "@/lib/utils";
+import {
+  formatCompactThousandsPtBr,
+  formatDecimalPtBr,
+  formatIntegerPtBr,
+  formatKg,
+  formatPercentPtBr,
+} from "@/lib/numberFormat";
 import { useChartTheme } from "@/hooks/useChartTheme";
 import { ModernChartTooltip } from "@/components/charts/ChartTheme";
 import { Badge } from "@/components/ui/badge";
@@ -56,8 +63,8 @@ function getMetricUnit(metric: VolumeMetric): string {
 
 function formatMetricNumber(value: number | null, metric: VolumeMetric): string {
   if (value === null || !Number.isFinite(value)) return "—";
-  if (metric === "tonnage") return Math.round(value).toLocaleString("pt-BR");
-  return value.toFixed(1).replace(".", ",");
+  if (metric === "tonnage") return formatKg(value, { suffix: false });
+  return formatDecimalPtBr(value, 1);
 }
 
 function getBadgeClasses(key: AcwrZoneStatus["key"]): string {
@@ -175,7 +182,7 @@ function AcwrGaugeCard({
           </svg>
           <div className="text-center -mt-4">
             <div className="text-3xl font-bold tracking-tight metric-number">
-              {status.value !== null ? status.value.toFixed(2) : "—"}
+              {status.value !== null ? formatDecimalPtBr(status.value, 2) : "—"}
             </div>
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
               Agudo ({config.acuteWindowDays}d) ÷ Crônico ({config.chronicWindowDays}d)
@@ -243,7 +250,7 @@ export default function OverviewSection({
 
   const deltaText =
     periodTotals.periodDeltaPercent !== null
-      ? `${periodTotals.periodDeltaPercent >= 0 ? "+" : ""}${periodTotals.periodDeltaPercent.toFixed(1)}% vs anterior`
+      ? `${formatPercentPtBr(periodTotals.periodDeltaPercent, { signed: true })} vs anterior`
       : "Sem comparativo anterior";
 
   return (
@@ -330,7 +337,7 @@ export default function OverviewSection({
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 {periodTotals.setsCount} séries •{" "}
-                {periodTotals.repsCount.toLocaleString("pt-BR")} reps
+                {formatIntegerPtBr(periodTotals.repsCount)} reps
               </p>
             </CardContent>
           </Card>
@@ -343,7 +350,7 @@ export default function OverviewSection({
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-emerald-400">
-                {Math.round(periodTotals.tonnageKg).toLocaleString("pt-BR")}{" "}
+                {formatKg(periodTotals.tonnageKg, { suffix: false })}{" "}
                 <span className="text-xs font-normal text-muted-foreground">
                   kg
                 </span>
@@ -458,8 +465,8 @@ export default function OverviewSection({
                       axisLine={false}
                       tickFormatter={(v: number) =>
                         config.metric === "tonnage" && v >= 1000
-                          ? `${(v / 1000).toFixed(1)}k`
-                          : String(Math.round(v))
+                          ? formatCompactThousandsPtBr(v)
+                          : formatIntegerPtBr(v)
                       }
                     />
                     {config.showAcwrOverlay && (

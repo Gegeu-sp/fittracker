@@ -1,5 +1,6 @@
 import { BarChart3, Calendar, CheckCircle2, Dumbbell, Flame } from "lucide-react";
 import { getExerciseTotalReps, type ParsedWorkout } from "@/lib/workoutParserModel";
+import { formatIntegerPtBr, formatKg } from "@/lib/numberFormat";
 import { computeWorkoutCardLayout } from "@/lib/workoutCardLayout";
 import {
   DEFAULT_WORKOUT_CARD_PREFS,
@@ -299,7 +300,7 @@ const WorkoutCardPreview = ({
           <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
             {parsedWorkout.exercises.map((exercise, index) => {
               const totalRepsExercise = getExerciseTotalReps(exercise);
-              const totalVolumeExercise = Math.round(exercise.totalVolume).toLocaleString("pt-BR");
+              const totalVolumeExercise = formatKg(exercise.totalVolume, { suffix: false });
               const isLast = index === parsedWorkout.exercises.length - 1;
 
               return (
@@ -365,7 +366,7 @@ const WorkoutCardPreview = ({
                               fontVariantNumeric: "tabular-nums",
                             }}
                           >
-                            {detail.sets}×{detail.reps} • {detail.weight}kg
+                            {detail.sets}×{detail.reps} • {formatKg(detail.weight)}
                           </span>
                         ))}
                       </div>
@@ -422,7 +423,7 @@ const WorkoutCardPreview = ({
                         lineHeight: 1.15,
                       }}
                     >
-                      {totalRepsExercise}
+                      {formatIntegerPtBr(totalRepsExercise)}
                     </div>
                     <div
                       style={{
@@ -514,15 +515,15 @@ const WorkoutCardPreview = ({
             }}
           >
             {[
-              { label: "Exercícios", value: String(parsedWorkout.exercises.length) },
-              { label: "Séries Totais", value: String(parsedWorkout.totalSets) },
+              { label: "Exercícios", value: formatIntegerPtBr(parsedWorkout.exercises.length) },
+              { label: "Séries Totais", value: formatIntegerPtBr(parsedWorkout.totalSets) },
               {
                 label: "Repetições",
-                value: parsedWorkout.totalReps.toLocaleString("pt-BR"),
+                value: formatIntegerPtBr(parsedWorkout.totalReps),
               },
               {
                 label: "Volume Total",
-                value: `${Math.round(parsedWorkout.totalVolume).toLocaleString("pt-BR")} kg`,
+                value: formatKg(parsedWorkout.totalVolume),
               },
             ].map((stat) => (
               <div

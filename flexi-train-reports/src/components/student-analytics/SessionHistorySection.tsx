@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Copy, Dumbbell, Eye, Search } from "lucide-react";
 import type { NormalizedSession } from "@/lib/studentAnalytics";
 import { formatDateDisplay } from "@/lib/utils";
+import { formatDecimalPtBr, formatKg } from "@/lib/numberFormat";
 import type { WorkoutWithDetails } from "@/services/apiWorkouts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -187,11 +188,11 @@ export default function SessionHistorySection({
                       {session.setsCount} / {session.repsCount}
                     </TableCell>
                     <TableCell className="text-right font-bold text-primary">
-                      {Math.round(session.tonnageKg).toLocaleString("pt-BR")} kg
+                      {formatKg(session.tonnageKg)}
                     </TableCell>
                     <TableCell className="text-right text-xs">
                       {session.acwrAtDate !== null
-                        ? session.acwrAtDate.toFixed(2)
+                        ? formatDecimalPtBr(session.acwrAtDate, 2)
                         : "—"}
                     </TableCell>
                     <TableCell

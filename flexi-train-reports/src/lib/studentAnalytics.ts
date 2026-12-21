@@ -1,5 +1,11 @@
 import { parseEffectiveReps } from "@/lib/workoutParserModel";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
+import {
+  formatDecimalPtBr,
+  formatIntegerPtBr,
+  formatKg,
+  formatPercentPtBr,
+} from "@/lib/numberFormat";
 import type { WorkoutWithDetails } from "@/services/apiWorkouts";
 
 export type VolumeMetric = "tonnage" | "sets" | "reps";
@@ -1476,7 +1482,7 @@ export function computeStudentAnalytics(
               : acwrStatus.key === "risk"
                 ? "danger"
                 : "info",
-        text: `ACWR atual em ${acwrStatus.value.toFixed(2)} (${acwrStatus.label.toLowerCase()}). Média aguda ${Math.round(lastDailyPoint?.acuteAvg ?? 0).toLocaleString("pt-BR")} vs. base crônica ${Math.round(lastDailyPoint?.chronicAvg ?? 0).toLocaleString("pt-BR")}.`,
+        text: `ACWR atual em ${formatDecimalPtBr(acwrStatus.value, 2)} (${acwrStatus.label.toLowerCase()}). Média aguda ${formatIntegerPtBr(lastDailyPoint?.acuteAvg ?? 0)} vs. base crônica ${formatIntegerPtBr(lastDailyPoint?.chronicAvg ?? 0)}.`,
       });
     } else {
       insights.push({
@@ -1491,7 +1497,7 @@ export function computeStudentAnalytics(
       insights.push({
         id: "delta",
         tone: absDelta > 20 ? "warn" : "ok",
-        text: `Volume no período variou ${periodDeltaPercent >= 0 ? "+" : ""}${periodDeltaPercent.toFixed(1)}% frente ao período anterior equivalente.`,
+        text: `Volume no período variou ${formatPercentPtBr(periodDeltaPercent, { signed: true })} frente ao período anterior equivalente.`,
       });
     }
 
@@ -1522,7 +1528,7 @@ export function computeStudentAnalytics(
         insights.push({
           id: "1rm-top",
           tone: topGain.deltaPercent >= 0 ? "ok" : "warn",
-          text: `Maior evolução de 1RM estimado (${rawConfig.oneRmFormula}): ${topGain.exerciseName} (${topGain.deltaPercent >= 0 ? "+" : ""}${topGain.deltaPercent.toFixed(1)}%, de ${topGain.initial1Rm.toFixed(1)} kg para ${topGain.current1Rm.toFixed(1)} kg).`,
+          text: `Maior evolução de 1RM estimado (${rawConfig.oneRmFormula}): ${topGain.exerciseName} (${formatPercentPtBr(topGain.deltaPercent, { signed: true })}, de ${formatKg(topGain.initial1Rm)} para ${formatKg(topGain.current1Rm)}).`,
         });
       }
     }

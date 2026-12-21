@@ -18,6 +18,7 @@ import {
 } from "@/lib/studentPeriodExport";
 import { parseWorkoutTextModel } from "@/lib/workoutParserModel";
 import { formatDateDisplay } from "@/lib/utils";
+import { formatIntegerPtBr, formatKg } from "@/lib/numberFormat";
 import { toast } from "@/hooks/use-toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -178,8 +179,8 @@ export default function PeriodParserExportSection({
                     {parsedCheck.exercises.length} exercício(s) reconhecido(s)
                   </Badge>
                   <Badge variant="outline">
-                    {parsedCheck.totalSets} séries • {parsedCheck.totalReps} reps •{" "}
-                    {Math.round(parsedCheck.totalVolume).toLocaleString("pt-BR")} kg
+                    {formatIntegerPtBr(parsedCheck.totalSets)} séries • {formatIntegerPtBr(parsedCheck.totalReps)} reps •{" "}
+                    {formatKg(parsedCheck.totalVolume)}
                   </Badge>
                 </div>
                 <span className="text-muted-foreground">

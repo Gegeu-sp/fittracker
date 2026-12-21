@@ -1,4 +1,5 @@
 import { useChartTheme } from "@/hooks/useChartTheme";
+import { formatNumberPtBr } from "@/lib/numberFormat";
 
 export interface ChartTooltipEntry {
   name?: string;
@@ -64,7 +65,7 @@ export function ModernChartTooltip({
           const formattedValue = valueFormatter
             ? valueFormatter(rawVal, seriesName, entry)
             : typeof rawVal === "number"
-              ? rawVal.toLocaleString("pt-BR")
+              ? formatNumberPtBr(rawVal)
               : String(rawVal);
 
           return (

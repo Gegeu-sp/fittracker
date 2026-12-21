@@ -12,6 +12,7 @@ import {
 import type { Aluno } from "@/types/aluno";
 import type { WorkoutWithDetails } from "@/services/apiWorkouts";
 import { toast } from "@/hooks/use-toast";
+import { formatKg } from "@/lib/numberFormat";
 
 interface StudentMonthlyReportProps {
   student: Aluno;
@@ -37,8 +38,8 @@ export default function StudentMonthlyReport({ student, workouts }: StudentMonth
     const text = [
       `📊 Relatório Mensal • ${student.nome} (${monthLabel})`,
       `🧰 Treinos: ${totalCount}`,
-      `🏋️ Volume Total: ${totalVolume.toLocaleString()} kg`,
-      `📈 Média por treino: ${averageVolume.toLocaleString()} kg`,
+      `🏋️ Volume Total: ${formatKg(totalVolume)}`,
+      `📈 Média por treino: ${formatKg(averageVolume)}`,
     ].join("\n");
     navigator.clipboard.writeText(text).then(() => {
       toast({ title: "Relatório copiado", description: "Conteúdo pronto para enviar no WhatsApp." });
@@ -64,11 +65,11 @@ export default function StudentMonthlyReport({ student, workouts }: StudentMonth
           </div>
           <div className="p-4 rounded-xl border border-border/70 bg-muted/40 text-center">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Volume total</div>
-            <div className="text-2xl font-bold text-primary mt-1 metric-number">{totalVolume.toLocaleString("pt-BR")} kg</div>
+            <div className="text-2xl font-bold text-primary mt-1 metric-number">{formatKg(totalVolume)}</div>
           </div>
           <div className="p-4 rounded-xl border border-border/70 bg-muted/40 text-center">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Média por treino</div>
-            <div className="text-2xl font-bold mt-1 metric-number">{averageVolume.toLocaleString("pt-BR")} kg</div>
+            <div className="text-2xl font-bold mt-1 metric-number">{formatKg(averageVolume)}</div>
           </div>
         </div>
         <DialogFooter>

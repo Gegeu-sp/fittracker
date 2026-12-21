@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import { ModernChartTooltip } from "@/components/charts/ChartTheme";
 import { useChartTheme } from "@/hooks/useChartTheme";
+import { formatDecimalPtBr, formatKg } from "@/lib/numberFormat";
 import { toast } from "@/hooks/use-toast";
 import { computeReportsSummary } from "@/lib/dashboardMetrics";
 import { formatDateDisplay } from "@/lib/utils";
@@ -139,7 +140,7 @@ const WorkoutReports = () => {
                 {summary.totalWorkouts}
               </div>
               <p className="text-xs text-muted-foreground mt-1 metric-number">
-                Média de {summary.avgSessionsPerWeek.toFixed(1).replace(".", ",")} aulas/sem
+                Média de {formatDecimalPtBr(summary.avgSessionsPerWeek, 1)} aulas/sem
               </p>
             </CardContent>
           </Card>
@@ -315,7 +316,7 @@ const WorkoutReports = () => {
                     <div className="flex items-center gap-2 shrink-0">
                       <div className="text-right metric-number">
                         <p className="text-sm font-semibold text-primary">
-                          {student.totalVolume.toLocaleString("pt-BR")} kg
+                          {formatKg(student.totalVolume)}
                         </p>
                         <p className="text-[11px] text-muted-foreground">
                           volume individual

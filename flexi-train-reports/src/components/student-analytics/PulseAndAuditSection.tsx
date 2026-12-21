@@ -18,6 +18,7 @@ import {
 } from "recharts";
 import type { StudentAnalyticsResult } from "@/lib/studentAnalytics";
 import { formatDateDisplay } from "@/lib/utils";
+import { formatNumberPtBr } from "@/lib/numberFormat";
 import { useChartTheme } from "@/hooks/useChartTheme";
 import { ModernChartTooltip } from "@/components/charts/ChartTheme";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -249,13 +250,13 @@ export default function PulseAndAuditSection({
                       {row.metricLabel} ({row.unit})
                     </TableCell>
                     <TableCell className="text-right text-xs">
-                      {Math.round(row.bySetTotal).toLocaleString("pt-BR")}
+                      {formatNumberPtBr(row.bySetTotal)}
                     </TableCell>
                     <TableCell className="text-right text-xs">
-                      {Math.round(row.byDailyTotal).toLocaleString("pt-BR")}
+                      {formatNumberPtBr(row.byDailyTotal)}
                     </TableCell>
                     <TableCell className="text-right text-xs">
-                      {Math.round(row.byWeeklyTotal).toLocaleString("pt-BR")}
+                      {formatNumberPtBr(row.byWeeklyTotal)}
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge

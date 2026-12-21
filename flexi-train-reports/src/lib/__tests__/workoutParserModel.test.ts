@@ -98,7 +98,7 @@ Remada baixa 4 séries de 10 com 55kg`;
       totalSets: 0,
       totalReps: 0,
       totalVolume: 0,
-      summary: "0 exercícios • 0 séries • 0 repetições • 0.0 kg volume total",
+      summary: "0 exercícios • 0 séries • 0 repetições • 0 kg volume total",
     });
 
     const malformed = parseWorkoutTextModel("Apenas texto sem séries\nOutro nome");

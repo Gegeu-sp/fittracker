@@ -1,4 +1,10 @@
 import { formatDateDisplay } from "@/lib/utils";
+import {
+  formatDecimalPtBr,
+  formatIntegerPtBr,
+  formatKg,
+  formatPercentPtBr,
+} from "@/lib/numberFormat";
 import { serializeWorkoutToText, type SerializableExercise } from "@/lib/workoutParserModel";
 import type {
   NormalizedExercise,
@@ -163,26 +169,26 @@ export function buildPeriodAnalyticalSummary(params: {
 
   const deltaText =
     periodTotals.periodDeltaPercent !== null
-      ? `${periodTotals.periodDeltaPercent >= 0 ? "+" : ""}${periodTotals.periodDeltaPercent.toFixed(1)}% vs período anterior`
+      ? `${formatPercentPtBr(periodTotals.periodDeltaPercent, { signed: true })} vs período anterior`
       : "sem comparativo anterior";
 
   const acwrText =
     acwrStatus.value !== null
-      ? `${acwrStatus.value.toFixed(2)} (${acwrStatus.label})`
+      ? `${formatDecimalPtBr(acwrStatus.value, 2)} (${acwrStatus.label})`
       : "— (base crônica insuficiente)";
 
   const topExercises = exerciseRanking
     .slice(0, 5)
     .map(
       (ex, index) =>
-        `${index + 1}. ${ex.exerciseName}: ${ex.setsCount} séries | ${Math.round(ex.metricValue).toLocaleString("pt-BR")} (${ex.sharePercent.toFixed(1)}%)`,
+        `${index + 1}. ${ex.exerciseName}: ${ex.setsCount} séries | ${formatIntegerPtBr(ex.metricValue)} (${formatPercentPtBr(ex.sharePercent)})`,
     );
 
   const lines = [
     `📊 Resumo de Treino • ${studentName}`,
     `🗓️ Período: ${periodLabel} (${formatDateDisplay(analytics.startDate)} a ${formatDateDisplay(analytics.endDate)})`,
-    `🏋️ Sessões: ${periodTotals.sessionsCount} | Séries: ${periodTotals.setsCount} | Repetições: ${periodTotals.repsCount}`,
-    `⚖️ Tonelagem Total: ${Math.round(periodTotals.tonnageKg).toLocaleString("pt-BR")} kg (${deltaText})`,
+    `🏋️ Sessões: ${periodTotals.sessionsCount} | Séries: ${formatIntegerPtBr(periodTotals.setsCount)} | Repetições: ${formatIntegerPtBr(periodTotals.repsCount)}`,
+    `⚖️ Tonelagem Total: ${formatKg(periodTotals.tonnageKg)} (${deltaText})`,
     `📈 ACWR Atual: ${acwrText}`,
   ];
 

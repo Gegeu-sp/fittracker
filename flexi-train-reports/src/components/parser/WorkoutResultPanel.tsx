@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { Database } from "@/integrations/supabase/types";
 import { getExerciseTotalReps, type ParsedWorkout } from "@/lib/workoutParserModel";
+import { formatIntegerPtBr, formatKg } from "@/lib/numberFormat";
 import {
   getWorkoutCardTheme,
   type WorkoutCardPreferences,
@@ -80,12 +81,14 @@ const WorkoutResultPanel = ({
             {/* Summary Stats */}
             <div className="grid grid-cols-2 gap-4 tabular-nums">
               <div className="bg-primary/10 p-3 rounded-lg text-center">
-                <div className="text-2xl font-bold text-primary">{parsedWorkout.totalSets}</div>
+                <div className="text-2xl font-bold text-primary">
+                  {formatIntegerPtBr(parsedWorkout.totalSets)}
+                </div>
                 <div className="text-xs text-muted-foreground">Séries Totais</div>
               </div>
               <div className="bg-primary/10 p-3 rounded-lg text-center">
                 <div className="text-2xl font-bold text-primary">
-                  {parsedWorkout.totalReps.toLocaleString("pt-BR")}
+                  {formatIntegerPtBr(parsedWorkout.totalReps)}
                 </div>
                 <div className="text-xs text-muted-foreground">Repetições</div>
               </div>
@@ -93,7 +96,7 @@ const WorkoutResultPanel = ({
 
             <div className="bg-fitness-gradient p-4 rounded-xl text-center tabular-nums shadow-sm">
               <div className="text-3xl font-bold text-primary-foreground">
-                {parsedWorkout.totalVolume.toFixed(1)} kg
+                {formatKg(parsedWorkout.totalVolume)}
               </div>
               <div className="text-sm font-medium text-primary-foreground/85">Volume Total</div>
             </div>
@@ -205,8 +208,8 @@ const WorkoutResultPanel = ({
                           variant="outline"
                           className="border-primary/30 text-primary shrink-0 tabular-nums"
                         >
-                          {exercise.totalSets}s • {totalRepsExercise}r •{" "}
-                          {exercise.totalVolume.toFixed(1)} kg
+                          {formatIntegerPtBr(exercise.totalSets)}s • {formatIntegerPtBr(totalRepsExercise)}r •{" "}
+                          {formatKg(exercise.totalVolume)}
                         </Badge>
                       </div>
 
@@ -218,10 +221,10 @@ const WorkoutResultPanel = ({
                           >
                             <span>
                               {detail.sets} série{detail.sets > 1 ? "s" : ""} × {detail.reps} rep ×{" "}
-                              {detail.weight} kg
+                              {formatKg(detail.weight)}
                             </span>
                             <span className="font-medium text-foreground/80 shrink-0">
-                              = {detail.volume.toFixed(1)} kg
+                              = {formatKg(detail.volume)}
                             </span>
                           </div>
                         ))}

@@ -19,6 +19,7 @@ import {
   type StudentAnalyticsResult,
 } from "@/lib/studentAnalytics";
 import { formatDateDisplay } from "@/lib/utils";
+import { formatDecimalPtBr, formatKg, formatPercentPtBr } from "@/lib/numberFormat";
 import { useChartTheme } from "@/hooks/useChartTheme";
 import { ModernChartTooltip } from "@/components/charts/ChartTheme";
 import { Badge } from "@/components/ui/badge";
@@ -300,10 +301,10 @@ export default function StrengthAndPrilepinSection({
                           )}
                         </TableCell>
                         <TableCell className="text-right text-xs metric-number">
-                          {item.initial1Rm.toFixed(1)}
+                          {formatDecimalPtBr(item.initial1Rm, 1)}
                         </TableCell>
                         <TableCell className="text-right text-xs font-semibold text-primary metric-number">
-                          {item.current1Rm.toFixed(1)}
+                          {formatDecimalPtBr(item.current1Rm, 1)}
                         </TableCell>
                         <TableCell
                           className={`text-right text-xs font-medium metric-number ${
@@ -314,8 +315,9 @@ export default function StrengthAndPrilepinSection({
                                 : "text-muted-foreground"
                           }`}
                         >
-                          {item.deltaPercent > 0 ? "+" : ""}
-                          {item.deltaPercent.toFixed(1)}%
+                          {item.deltaPercent === 0
+                            ? formatPercentPtBr(0)
+                            : formatPercentPtBr(item.deltaPercent, { signed: true })}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -647,7 +649,7 @@ export default function StrengthAndPrilepinSection({
 
                     <p className="text-xs text-muted-foreground leading-relaxed rounded-lg border border-border/60 bg-background/40 p-3">
                       {prilepin.status === "below_55"
-                        ? `Intensidade média de ${Math.round(prilepin.avgIntensityPercent)}% está abaixo de 55% do 1RM estimado (${prilepin.reference1RmKg.toFixed(1)} kg). A tabela clássica de Prilepin não se aplica a cargas metabólicas/leves.`
+                        ? `Intensidade média de ${Math.round(prilepin.avgIntensityPercent)}% está abaixo de 55% do 1RM estimado (${formatKg(prilepin.reference1RmKg)}). A tabela clássica de Prilepin não se aplica a cargas metabólicas/leves.`
                         : prilepin.status === "no_ref"
                           ? "Sem referência de carga > 0 kg para estimar o 1RM deste exercício."
                           : prilepin.status === "excess"
