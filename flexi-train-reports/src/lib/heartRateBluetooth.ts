@@ -3,6 +3,7 @@ export const HEART_RATE_MEASUREMENT_CHAR_UUID = 0x2a37;
 
 export const MIN_VALID_BPM = 20;
 export const MAX_VALID_BPM = 250;
+export const MAX_RECENT_HR_SAMPLES = 60;
 
 export interface HeartRateSessionSummary {
   currentBpm: number | null;
@@ -11,6 +12,7 @@ export interface HeartRateSessionSummary {
   minBpm: number | null;
   sampleCount: number;
   sumBpm: number;
+  recentSamples?: number[];
 }
 
 export const INITIAL_HR_SUMMARY: HeartRateSessionSummary = {
@@ -20,6 +22,7 @@ export const INITIAL_HR_SUMMARY: HeartRateSessionSummary = {
   minBpm: null,
   sampleCount: 0,
   sumBpm: 0,
+  recentSamples: [],
 };
 
 export interface WebBluetoothRemoteGATTCharacteristic {
@@ -111,6 +114,8 @@ export function recordHeartRateSample(
   const normalizedBpm = Math.round(bpm);
   const sampleCount = summary.sampleCount + 1;
   const sumBpm = summary.sumBpm + normalizedBpm;
+  const previousSamples = Array.isArray(summary.recentSamples) ? summary.recentSamples : [];
+  const recentSamples = [...previousSamples, normalizedBpm].slice(-MAX_RECENT_HR_SAMPLES);
 
   return {
     currentBpm: normalizedBpm,
@@ -119,5 +124,6 @@ export function recordHeartRateSample(
     minBpm: summary.minBpm === null ? normalizedBpm : Math.min(summary.minBpm, normalizedBpm),
     sampleCount,
     sumBpm,
+    recentSamples,
   };
 }

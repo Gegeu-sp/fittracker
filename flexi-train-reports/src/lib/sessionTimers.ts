@@ -55,6 +55,18 @@ export function parseRestDurationInput(raw: string, fallbackSeconds = 60): numbe
   return Math.min(MAX_REST_SECONDS, Math.max(MIN_REST_SECONDS, parsedSeconds));
 }
 
+export function adjustRestDuration(
+  currentRemainingSeconds: number,
+  deltaSeconds: number,
+  maxSeconds = MAX_REST_SECONDS,
+): number {
+  if (!Number.isFinite(currentRemainingSeconds) || !Number.isFinite(deltaSeconds)) {
+    return 0;
+  }
+
+  return Math.min(maxSeconds, Math.max(0, Math.round(currentRemainingSeconds + deltaSeconds)));
+}
+
 export interface BuildSessionNotesParams {
   elapsedSeconds: number;
   hrSummary?: HeartRateSessionSummary | null;
@@ -76,9 +88,14 @@ export function buildSessionNotes({
     }
 
     if (hrSummary && hrSummary.sampleCount > 0 && hrSummary.avgBpm !== null && hrSummary.maxBpm !== null) {
-      parts.push(
-        `FC Bluetooth: média ${hrSummary.avgBpm} bpm | máx ${hrSummary.maxBpm} bpm (${hrSummary.sampleCount} leituras)`
-      );
+      const hrMetrics = [
+        hrSummary.minBpm !== null ? `mín ${hrSummary.minBpm} bpm` : null,
+        `média ${hrSummary.avgBpm} bpm`,
+        `máx ${hrSummary.maxBpm} bpm`,
+      ]
+        .filter((item): item is string => Boolean(item))
+        .join(" | ");
+      parts.push(`FC Bluetooth: ${hrMetrics} (${hrSummary.sampleCount} leituras)`);
     }
   }
 

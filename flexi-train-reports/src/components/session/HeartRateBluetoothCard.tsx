@@ -1,5 +1,13 @@
-import { useEffect, type MutableRefObject } from "react";
-import { Bluetooth, BluetoothConnected, BluetoothOff, HeartPulse, RotateCcw, Zap } from "lucide-react";
+import { useEffect, useMemo, type MutableRefObject } from "react";
+import {
+  Bluetooth,
+  BluetoothConnected,
+  BluetoothOff,
+  HeartPulse,
+  RefreshCw,
+  RotateCcw,
+  Zap,
+} from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,19 +17,78 @@ import type { HeartRateSessionSummary } from "@/lib/heartRateBluetooth";
 
 interface HeartRateBluetoothCardProps {
   hrSummaryRef: MutableRefObject<HeartRateSessionSummary>;
+  initialSummary?: HeartRateSessionSummary | null;
+  onSummaryChange?: (summary: HeartRateSessionSummary) => void;
   resetSignal?: number;
 }
 
+const HeartRateSparkline = ({ samples }: { samples: number[] }) => {
+  const pathData = useMemo(() => {
+    if (samples.length < 2) return null;
+    const width = 280;
+    const height = 44;
+    const min = Math.min(...samples);
+    const max = Math.max(...samples);
+    const range = Math.max(10, max - min);
+
+    const points = samples.map((val, idx) => {
+      const x = (idx / (samples.length - 1)) * width;
+      const y = height - 4 - ((val - min) / range) * (height - 8);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+
+    return { width, height, points: points.join(" ") };
+  }, [samples]);
+
+  if (!pathData) return null;
+
+  return (
+    <div className="rounded-lg border border-border/60 bg-background/40 px-3 py-2">
+      <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1">
+        <span>Variação recente</span>
+        <span className="tabular-nums">{samples.length} amostras</span>
+      </div>
+      <svg
+        viewBox={`0 0 ${pathData.width} ${pathData.height}`}
+        className="w-full h-11 overflow-visible"
+        role="img"
+        aria-label="Gráfico de variação recente da frequência cardíaca"
+      >
+        <polyline
+          fill="none"
+          stroke="hsl(var(--primary))"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={pathData.points}
+        />
+      </svg>
+    </div>
+  );
+};
+
 const HeartRateBluetoothCard = ({
   hrSummaryRef,
+  initialSummary,
+  onSummaryChange,
   resetSignal = 0,
 }: HeartRateBluetoothCardProps) => {
-  const { status, deviceName, summary, errorMessage, connect, disconnect, resetSummary } =
-    useBluetoothHeartRate();
+  const {
+    status,
+    deviceName,
+    canReconnect,
+    summary,
+    errorMessage,
+    connect,
+    reconnect,
+    disconnect,
+    resetSummary,
+  } = useBluetoothHeartRate(initialSummary);
 
   useEffect(() => {
     hrSummaryRef.current = summary;
-  }, [summary, hrSummaryRef]);
+    onSummaryChange?.(summary);
+  }, [summary, hrSummaryRef, onSummaryChange]);
 
   useEffect(() => {
     if (resetSignal > 0) {
@@ -46,6 +113,8 @@ const HeartRateBluetoothCard = ({
         ? "border-amber-500/40 text-amber-500"
         : "border-muted-foreground/30 text-muted-foreground";
 
+  const recentSamples = summary.recentSamples ?? [];
+
   return (
     <Card className="card-fitness flex flex-col justify-between">
       <CardHeader className="pb-3">
@@ -64,7 +133,7 @@ const HeartRateBluetoothCard = ({
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="space-y-5 flex-1 flex flex-col justify-between">
+      <CardContent className="space-y-4 flex-1 flex flex-col justify-between">
         {status === "unsupported" ? (
           <Alert className="border-amber-500/30 bg-amber-500/10">
             <BluetoothOff className="h-4 w-4 text-amber-500" />
@@ -88,24 +157,32 @@ const HeartRateBluetoothCard = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 tabular-nums">
-              <div className="rounded-lg bg-primary/10 p-3 text-center">
-                <div className="text-xl font-bold text-primary">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
+              <div className="rounded-lg bg-primary/10 p-2.5 text-center">
+                <div className="text-lg font-bold text-primary">
+                  {summary.minBpm !== null ? summary.minBpm : "--"}
+                </div>
+                <div className="text-[11px] text-muted-foreground">Mínima BPM</div>
+              </div>
+              <div className="rounded-lg bg-primary/10 p-2.5 text-center">
+                <div className="text-lg font-bold text-primary">
                   {summary.avgBpm !== null ? summary.avgBpm : "--"}
                 </div>
-                <div className="text-xs text-muted-foreground">Média BPM</div>
+                <div className="text-[11px] text-muted-foreground">Média BPM</div>
               </div>
-              <div className="rounded-lg bg-primary/10 p-3 text-center">
-                <div className="text-xl font-bold text-primary">
+              <div className="rounded-lg bg-primary/10 p-2.5 text-center">
+                <div className="text-lg font-bold text-primary">
                   {summary.maxBpm !== null ? summary.maxBpm : "--"}
                 </div>
-                <div className="text-xs text-muted-foreground">Máxima BPM</div>
+                <div className="text-[11px] text-muted-foreground">Máxima BPM</div>
               </div>
-              <div className="rounded-lg bg-primary/10 p-3 text-center">
-                <div className="text-xl font-bold text-primary">{summary.sampleCount}</div>
-                <div className="text-xs text-muted-foreground">Leituras</div>
+              <div className="rounded-lg bg-primary/10 p-2.5 text-center">
+                <div className="text-lg font-bold text-primary">{summary.sampleCount}</div>
+                <div className="text-[11px] text-muted-foreground">Leituras</div>
               </div>
             </div>
+
+            {recentSamples.length >= 2 && <HeartRateSparkline samples={recentSamples} />}
 
             {errorMessage && (
               <p className="text-xs text-destructive text-center">{errorMessage}</p>
@@ -122,6 +199,28 @@ const HeartRateBluetoothCard = ({
                   <BluetoothConnected className="h-4 w-4 mr-2" />
                   Desconectar Sensor
                 </Button>
+              ) : canReconnect ? (
+                <>
+                  <Button
+                    type="button"
+                    onClick={reconnect}
+                    disabled={status === "connecting"}
+                    className="btn-fitness flex-1 min-w-[140px]"
+                  >
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    Reconectar
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={connect}
+                    disabled={status === "connecting"}
+                    className="border-primary/30 hover:bg-primary/10"
+                  >
+                    <Bluetooth className="h-4 w-4 mr-2" />
+                    Outro Sensor
+                  </Button>
+                </>
               ) : (
                 <Button
                   type="button"

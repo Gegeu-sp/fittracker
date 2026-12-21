@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   INITIAL_HR_SUMMARY,
+  MAX_RECENT_HR_SAMPLES,
   isWebBluetoothSupported,
   parseHeartRateMeasurement,
   recordHeartRateSample,
@@ -42,7 +43,17 @@ describe("recordHeartRateSample", () => {
       minBpm: 120,
       sampleCount: 3,
       sumBpm: 408,
+      recentSamples: [120, 150, 138],
     });
+  });
+
+  it("caps recentSamples at MAX_RECENT_HR_SAMPLES", () => {
+    let summary = INITIAL_HR_SUMMARY;
+    for (let i = 0; i < MAX_RECENT_HR_SAMPLES + 15; i++) {
+      summary = recordHeartRateSample(summary, 100 + (i % 60));
+    }
+    expect(summary.recentSamples).toHaveLength(MAX_RECENT_HR_SAMPLES);
+    expect(summary.sampleCount).toBe(MAX_RECENT_HR_SAMPLES + 15);
   });
 
   it("ignores invalid or out-of-range BPM samples", () => {

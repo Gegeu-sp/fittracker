@@ -202,3 +202,133 @@ export const parseWorkoutTextModel = (text: string): ParsedWorkout => {
     summary: `${exercises.length} exercícios • ${totalSets} séries • ${totalReps} repetições • ${totalVolume.toFixed(1)} kg volume total`,
   };
 };
+
+export interface UnrecognizedWorkoutLine {
+  lineNumber: number;
+  text: string;
+  reason: "invalid_format" | "missing_exercise" | "missing_sets";
+}
+
+const SERIES_LINE_REGEX =
+  /^(\d+)\s*x\s*(\d+(?:\/\d+)?)(?:\s*x\s*|\s+(?:-|com)?\s*|\s+)(\d+(?:[,.]\d+)?)\s*(?:kgs?)?$/i;
+
+const COMBINED_LINE_PATTERNS = [
+  /^([A-Za-zÀ-ÿ0-9\s.]+?)(?:\s*:|\s+)\s*(\d+\s*x\s*\d+(?:\/\d+)?\s*(?:x\s*|\s+)\d+(?:[,.]\d+)?\s*(?:kgs?)?(?:\s*[,;]\s*\d+\s*x\s*\d+(?:\/\d+)?\s*(?:x\s*|\s+)\d+(?:[,.]\d+)?\s*(?:kgs?)?)*)$/i,
+  /^([A-Za-zÀ-ÿ0-9\s.]+?)\s+(\d+)\s*(?:x|vezes?)\s*(\d+(?:\/\d+)?)\s*(?:repetições?|reps?)?\s*(?:com\s*)?(\d+(?:[,.]\d+)?)\s*(?:kg|quilos?)?$/i,
+  /^([A-Za-zÀ-ÿ0-9\s.]+?)\s+(\d+)\s*séries?\s+de\s+(\d+(?:\/\d+)?)\s*(?:com\s*)?(\d+(?:[,.]\d+)?)\s*(?:kg|quilos?)?$/i,
+];
+
+/**
+ * Identifies non-empty lines that were ignored or left incomplete by
+ * `parseWorkoutTextModel`, enabling live feedback before saving.
+ */
+export function findUnrecognizedWorkoutLines(text: string): UnrecognizedWorkoutLine[] {
+  if (!text || !text.trim()) return [];
+
+  const rawLines = text.split(/\r?\n/);
+  const issues: UnrecognizedWorkoutLine[] = [];
+  let currentHeader: { lineNumber: number; text: string; hasValidSet: boolean } | null = null;
+
+  const flushHeader = () => {
+    if (currentHeader && !currentHeader.hasValidSet) {
+      issues.push({
+        lineNumber: currentHeader.lineNumber,
+        text: currentHeader.text,
+        reason: "missing_sets",
+      });
+    }
+    currentHeader = null;
+  };
+
+  rawLines.forEach((rawLine, index) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) return;
+    const lineNumber = index + 1;
+
+    const seriesMatch = trimmed.match(SERIES_LINE_REGEX);
+    if (seriesMatch) {
+      if (!currentHeader) {
+        issues.push({
+          lineNumber,
+          text: trimmed,
+          reason: "missing_exercise",
+        });
+        return;
+      }
+
+      const sets = Number.parseInt(seriesMatch[1], 10);
+      const reps = seriesMatch[2];
+      const weight = Number.parseFloat(seriesMatch[3].replace(",", "."));
+      if (buildExerciseSet(sets, reps, weight)) {
+        currentHeader.hasValidSet = true;
+      } else {
+        issues.push({
+          lineNumber,
+          text: trimmed,
+          reason: "invalid_format",
+        });
+      }
+      return;
+    }
+
+    let matchedCombined = false;
+    for (let patternIdx = 0; patternIdx < COMBINED_LINE_PATTERNS.length; patternIdx++) {
+      const match = trimmed.match(COMBINED_LINE_PATTERNS[patternIdx]);
+      if (!match) continue;
+
+      let validCount = 0;
+      if (patternIdx === 0 && match[2]) {
+        const seriesParts = match[2].split(/[,;]/);
+        for (const part of seriesParts) {
+          const partMatch = part
+            .trim()
+            .match(/^(\d+)\s*x\s*(\d+(?:\/\d+)?)(?:\s*x\s*|\s+)(\d+(?:[,.]\d+)?)\s*(?:kgs?)?$/i);
+          if (partMatch) {
+            const sets = Number.parseInt(partMatch[1], 10);
+            const reps = partMatch[2];
+            const weight = Number.parseFloat(partMatch[3].replace(",", "."));
+            if (buildExerciseSet(sets, reps, weight)) validCount += 1;
+          }
+        }
+      } else if (match[2] && match[3] && match[4]) {
+        const sets = Number.parseInt(match[2], 10);
+        const reps = match[3];
+        const weight = Number.parseFloat(match[4].replace(",", "."));
+        if (buildExerciseSet(sets, reps, weight)) validCount += 1;
+      }
+
+      if (validCount > 0) {
+        flushHeader();
+        currentHeader = {
+          lineNumber,
+          text: trimmed,
+          hasValidSet: true,
+        };
+        matchedCombined = true;
+        break;
+      }
+    }
+
+    if (matchedCombined) return;
+
+    const exerciseNameMatch = trimmed.match(/^[A-Za-zÀ-ÿ0-9\s.\-()]+$/);
+    if (exerciseNameMatch && !trimmed.match(/^\d+x\d+/i)) {
+      flushHeader();
+      currentHeader = {
+        lineNumber,
+        text: trimmed,
+        hasValidSet: false,
+      };
+      return;
+    }
+
+    issues.push({
+      lineNumber,
+      text: trimmed,
+      reason: "invalid_format",
+    });
+  });
+
+  flushHeader();
+  return issues;
+}

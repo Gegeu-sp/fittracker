@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  adjustRestDuration,
   buildSessionNotes,
   formatRestTime,
   formatSessionElapsed,
@@ -69,8 +70,15 @@ describe("buildSessionNotes", () => {
     });
 
     expect(notes).toBe(
-      "Duração da sessão: 00:45:15 • FC Bluetooth: média 136 bpm | máx 164 bpm (12 leituras) • Foco em cadência controlada"
+      "Duração da sessão: 00:45:15 • FC Bluetooth: mín 98 bpm | média 136 bpm | máx 164 bpm (12 leituras) • Foco em cadência controlada"
     );
+  });
+
+  it("adjusts rest duration safely within bounds", () => {
+    expect(adjustRestDuration(60, 15)).toBe(75);
+    expect(adjustRestDuration(10, -15)).toBe(0);
+    expect(adjustRestDuration(3595, 15)).toBe(3600);
+    expect(adjustRestDuration(Number.NaN, 15)).toBe(0);
   });
 
   it("omits auto summary when disabled and returns undefined when empty", () => {

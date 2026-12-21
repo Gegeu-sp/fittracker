@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  findUnrecognizedWorkoutLines,
   getExerciseTotalReps,
   parseEffectiveReps,
   parseWorkoutTextModel,
@@ -142,5 +143,32 @@ describe("serializeWorkoutToText", () => {
     expect(reparsed.totalSets).toBe(6);
     expect(reparsed.totalReps).toBe(2 * 10 + 8 + 3 * 20);
     expect(reparsed.totalVolume).toBe(2 * 10 * 60 + 8 * 70 + 3 * 20 * 12);
+  });
+});
+
+describe("findUnrecognizedWorkoutLines", () => {
+  it("reports missing_exercise, invalid_format, and missing_sets accurately", () => {
+    const text = `3x10x40kg
+
+Agachamento livre
+3x10x60kg
+linha @ invalida
+
+Leg press 45`;
+
+    expect(findUnrecognizedWorkoutLines(text)).toEqual([
+      { lineNumber: 1, text: "3x10x40kg", reason: "missing_exercise" },
+      { lineNumber: 5, text: "linha @ invalida", reason: "invalid_format" },
+      { lineNumber: 7, text: "Leg press 45", reason: "missing_sets" },
+    ]);
+  });
+
+  it("returns empty array for valid workouts and blank lines", () => {
+    const text = `Supino reto
+3x12x80kg
+
+Rosca direta unil.
+2x10/10x8kg`;
+    expect(findUnrecognizedWorkoutLines(text)).toEqual([]);
   });
 });

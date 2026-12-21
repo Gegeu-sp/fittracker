@@ -19,12 +19,15 @@ export type BluetoothConnectionStatus =
   | "connecting"
   | "connected";
 
-export function useBluetoothHeartRate() {
+export function useBluetoothHeartRate(initialSummary?: HeartRateSessionSummary | null) {
   const [status, setStatus] = useState<BluetoothConnectionStatus>(() =>
     isWebBluetoothSupported() ? "disconnected" : "unsupported"
   );
   const [deviceName, setDeviceName] = useState<string | null>(null);
-  const [summary, setSummary] = useState<HeartRateSessionSummary>(INITIAL_HR_SUMMARY);
+  const [canReconnect, setCanReconnect] = useState(false);
+  const [summary, setSummary] = useState<HeartRateSessionSummary>(
+    () => initialSummary ?? INITIAL_HR_SUMMARY,
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const deviceRef = useRef<WebBluetoothDevice | null>(null);
@@ -68,10 +71,11 @@ export function useBluetoothHeartRate() {
     }
 
     setStatus("disconnected");
+    setCanReconnect(Boolean(deviceRef.current?.gatt));
     if (!manualDisconnectRef.current) {
       toast({
         title: "Sensor Bluetooth desconectado",
-        description: "O histórico de BPM coletado nesta sessão foi preservado.",
+        description: "O histórico de BPM coletado nesta sessão foi preservado. Use Reconectar para retomar.",
       });
     }
     manualDisconnectRef.current = false;
@@ -86,6 +90,35 @@ export function useBluetoothHeartRate() {
       cleanupConnection();
     };
   }, [cleanupConnection, handleDisconnected]);
+
+  const attachToDevice = useCallback(
+    async (device: WebBluetoothDevice) => {
+      if (!device.gatt) {
+        throw new Error("Dispositivo sem servidor GATT compatível.");
+      }
+
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(HEART_RATE_SERVICE_UUID);
+      const characteristic = await service.getCharacteristic(HEART_RATE_MEASUREMENT_CHAR_UUID);
+
+      await characteristic.startNotifications();
+      characteristic.addEventListener(
+        "characteristicvaluechanged",
+        handleCharacteristicValueChanged
+      );
+
+      characteristicRef.current = characteristic;
+      setDeviceName(device.name || "Monitor Cardíaco BLE");
+      setStatus("connected");
+      setCanReconnect(false);
+
+      toast({
+        title: "Monitor cardíaco conectado",
+        description: `${device.name || "Sensor BLE"} pronto para leitura em tempo real.`,
+      });
+    },
+    [handleCharacteristicValueChanged],
+  );
 
   const connect = useCallback(async () => {
     const bluetooth = getBrowserBluetooth();
@@ -112,31 +145,9 @@ export function useBluetoothHeartRate() {
       deviceRef.current = device;
       device.addEventListener("gattserverdisconnected", handleDisconnected);
 
-      if (!device.gatt) {
-        throw new Error("Dispositivo sem servidor GATT compatível.");
-      }
-
-      const server = await device.gatt.connect();
-      const service = await server.getPrimaryService(HEART_RATE_SERVICE_UUID);
-      const characteristic = await service.getCharacteristic(HEART_RATE_MEASUREMENT_CHAR_UUID);
-
-      await characteristic.startNotifications();
-      characteristic.addEventListener(
-        "characteristicvaluechanged",
-        handleCharacteristicValueChanged
-      );
-
-      characteristicRef.current = characteristic;
-      setDeviceName(device.name || "Monitor Cardíaco BLE");
-      setStatus("connected");
-
-      toast({
-        title: "Monitor cardíaco conectado",
-        description: `${device.name || "Sensor BLE"} pronto para leitura em tempo real.`,
-      });
+      await attachToDevice(device);
     } catch (error) {
       const errName = error instanceof Error ? error.name : "";
-      // Usuário fechou a janela do seletor Bluetooth sem escolher dispositivo
       if (errName === "NotFoundError") {
         setStatus("disconnected");
         return;
@@ -154,24 +165,46 @@ export function useBluetoothHeartRate() {
         variant: "destructive",
       });
     }
-  }, [cleanupConnection, handleCharacteristicValueChanged, handleDisconnected]);
+  }, [attachToDevice, cleanupConnection, handleDisconnected]);
+
+  const reconnect = useCallback(async () => {
+    const existingDevice = deviceRef.current;
+    if (!existingDevice?.gatt) {
+      await connect();
+      return;
+    }
+
+    setErrorMessage(null);
+    setStatus("connecting");
+    manualDisconnectRef.current = false;
+
+    try {
+      await attachToDevice(existingDevice);
+    } catch {
+      setCanReconnect(false);
+      await connect();
+    }
+  }, [attachToDevice, connect]);
 
   const disconnect = useCallback(() => {
     manualDisconnectRef.current = true;
     cleanupConnection();
     setStatus(isWebBluetoothSupported() ? "disconnected" : "unsupported");
+    setCanReconnect(Boolean(deviceRef.current?.gatt));
   }, [cleanupConnection]);
 
   const resetSummary = useCallback(() => {
-    setSummary(INITIAL_HR_SUMMARY);
+    setSummary({ ...INITIAL_HR_SUMMARY, recentSamples: [] });
   }, []);
 
   return {
     status,
     deviceName,
+    canReconnect,
     summary,
     errorMessage,
     connect,
+    reconnect,
     disconnect,
     resetSummary,
   };

@@ -1,17 +1,91 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { Timer } from "lucide-react";
+import { RotateCcw, Timer } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
+import type { SessionTimerSnapshot } from "@/hooks/useSessionTimers";
 import { INITIAL_HR_SUMMARY, type HeartRateSessionSummary } from "@/lib/heartRateBluetooth";
+import {
+  SESSION_DRAFT_SCHEMA_VERSION,
+  clearSessionDraft,
+  hasMeaningfulSessionDraft,
+  loadSessionDraft,
+  saveSessionDraft,
+  type SessionDraft,
+} from "@/lib/sessionDraft";
+import { formatLocalIsoDate } from "@/lib/weeklyVolume";
 import SessionTimerCard from "./session/SessionTimerCard";
 import HeartRateBluetoothCard from "./session/HeartRateBluetoothCard";
-import SessionParserSection from "./session/SessionParserSection";
+import SessionParserSection, {
+  type SessionParserFormState,
+} from "./session/SessionParserSection";
+
+const DEFAULT_TIMER_SNAPSHOT: SessionTimerSnapshot = {
+  sessionBaseMs: 0,
+  sessionStartedAtMs: null,
+  configuredRestSeconds: 60,
+  restEndAtMs: null,
+  restRemainingSeconds: 60,
+  restStatus: "idle",
+};
 
 const WorkoutSession = () => {
   const location = useLocation();
-  const elapsedSecondsRef = useRef<number>(0);
-  const hrSummaryRef = useRef<HeartRateSessionSummary>(INITIAL_HR_SUMMARY);
+  const { user } = useAuth();
+  const userId = user?.id;
+
+  const [initialDraft] = useState<SessionDraft | null>(() => loadSessionDraft(userId));
+  const [restoredBannerVisible, setRestoredBannerVisible] = useState(() => Boolean(initialDraft));
+  const [sessionMountKey, setSessionMountKey] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
+  const [autoRestSignal, setAutoRestSignal] = useState(0);
   const [preselectedAlunoId, setPreselectedAlunoId] = useState<string>("");
+
+  const elapsedSecondsRef = useRef<number>(0);
+  const hrSummaryRef = useRef<HeartRateSessionSummary>(
+    initialDraft?.hrSummary ?? { ...INITIAL_HR_SUMMARY, recentSamples: [] },
+  );
+  const timerSnapshotRef = useRef<SessionTimerSnapshot>(
+    initialDraft
+      ? {
+          sessionBaseMs: initialDraft.sessionBaseMs,
+          sessionStartedAtMs: initialDraft.sessionStartedAtMs,
+          configuredRestSeconds: initialDraft.configuredRestSeconds,
+          restEndAtMs: initialDraft.restEndAtMs,
+          restRemainingSeconds: initialDraft.restRemainingSeconds,
+          restStatus: initialDraft.restStatus,
+        }
+      : DEFAULT_TIMER_SNAPSHOT,
+  );
+  const parserStateRef = useRef<SessionParserFormState>({
+    selectedAlunoId: initialDraft?.selectedAlunoId ?? "",
+    dataTreino: initialDraft?.dataTreino ?? formatLocalIsoDate(new Date()),
+    tipoTreino: initialDraft?.tipoTreino ?? "",
+    workoutText: initialDraft?.workoutText ?? "",
+    manualNotes: initialDraft?.manualNotes ?? "",
+    includeAutoSummary: initialDraft?.includeAutoSummary ?? true,
+    autoRestOnComplete: initialDraft?.autoRestOnComplete ?? true,
+    completedSetKeys: initialDraft?.completedSetKeys ?? [],
+  });
+
+  const persistCurrentDraft = useCallback(() => {
+    if (!userId) return;
+
+    const draft: SessionDraft = {
+      schemaVersion: SESSION_DRAFT_SCHEMA_VERSION,
+      updatedAt: Date.now(),
+      ...parserStateRef.current,
+      ...timerSnapshotRef.current,
+      hrSummary: hrSummaryRef.current,
+    };
+
+    if (hasMeaningfulSessionDraft(draft)) {
+      saveSessionDraft(userId, draft);
+    } else {
+      clearSessionDraft(userId);
+    }
+  }, [userId]);
 
   useEffect(() => {
     const state = location.state as { preselectedAlunoId?: string } | null;
@@ -20,6 +94,77 @@ const WorkoutSession = () => {
       window.history.replaceState({}, document.title);
     }
   }, [location.state]);
+
+  useEffect(() => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      const current: SessionDraft = {
+        schemaVersion: SESSION_DRAFT_SCHEMA_VERSION,
+        updatedAt: Date.now(),
+        ...parserStateRef.current,
+        ...timerSnapshotRef.current,
+        hrSummary: hrSummaryRef.current,
+      };
+      if (hasMeaningfulSessionDraft(current)) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, []);
+
+  const handleTimerSnapshotChange = useCallback(
+    (snapshot: SessionTimerSnapshot) => {
+      timerSnapshotRef.current = snapshot;
+      persistCurrentDraft();
+    },
+    [persistCurrentDraft],
+  );
+
+  const handleHrSummaryChange = useCallback(
+    (summary: HeartRateSessionSummary) => {
+      hrSummaryRef.current = summary;
+      persistCurrentDraft();
+    },
+    [persistCurrentDraft],
+  );
+
+  const handleParserStateChange = useCallback(
+    (state: SessionParserFormState) => {
+      parserStateRef.current = state;
+      persistCurrentDraft();
+    },
+    [persistCurrentDraft],
+  );
+
+  const handleWorkoutSaved = useCallback(() => {
+    clearSessionDraft(userId);
+    setRestoredBannerVisible(false);
+    setResetSignal((prev) => prev + 1);
+  }, [userId]);
+
+  const handleDiscardDraft = useCallback(() => {
+    clearSessionDraft(userId);
+    setRestoredBannerVisible(false);
+    elapsedSecondsRef.current = 0;
+    hrSummaryRef.current = { ...INITIAL_HR_SUMMARY, recentSamples: [] };
+    timerSnapshotRef.current = DEFAULT_TIMER_SNAPSHOT;
+    parserStateRef.current = {
+      selectedAlunoId: "",
+      dataTreino: formatLocalIsoDate(new Date()),
+      tipoTreino: "",
+      workoutText: "",
+      manualNotes: "",
+      includeAutoSummary: true,
+      autoRestOnComplete: true,
+      completedSetKeys: [],
+    };
+    setPreselectedAlunoId("");
+    setSessionMountKey((prev) => prev + 1);
+  }, [userId]);
+
+  const activeInitialDraft = sessionMountKey === 0 ? initialDraft : null;
 
   return (
     <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">
@@ -37,24 +182,55 @@ const WorkoutSession = () => {
           </p>
         </div>
 
+        {restoredBannerVisible && (
+          <Alert className="border-primary/30 bg-primary/5 flex flex-wrap items-center justify-between gap-3">
+            <AlertDescription className="text-sm text-foreground">
+              Rascunho de sessão anterior restaurado automaticamente para continuar de onde você
+              parou.
+            </AlertDescription>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleDiscardDraft}
+              className="shrink-0"
+            >
+              <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+              Descartar Rascunho
+            </Button>
+          </Alert>
+        )}
+
         {/* Painéis ao vivo (isolados para não interferir na digitação do Parser) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
           <SessionTimerCard
+            key={`timer-${sessionMountKey}`}
             elapsedSecondsRef={elapsedSecondsRef}
+            timerSnapshotRef={timerSnapshotRef}
+            initialSnapshot={activeInitialDraft}
+            onSnapshotChange={handleTimerSnapshotChange}
+            autoRestSignal={autoRestSignal}
             resetSignal={resetSignal}
           />
           <HeartRateBluetoothCard
+            key={`hr-${sessionMountKey}`}
             hrSummaryRef={hrSummaryRef}
+            initialSummary={activeInitialDraft?.hrSummary}
+            onSummaryChange={handleHrSummaryChange}
             resetSignal={resetSignal}
           />
         </div>
 
-        {/* Parser Inteligente de Treinos + Quantificação + Salvamento por Aluno */}
+        {/* Parser Inteligente de Treinos + Quantificação + Checklist + Salvamento por Aluno */}
         <SessionParserSection
+          key={`parser-${sessionMountKey}`}
           elapsedSecondsRef={elapsedSecondsRef}
           hrSummaryRef={hrSummaryRef}
           initialAlunoId={preselectedAlunoId}
-          onWorkoutSaved={() => setResetSignal((prev) => prev + 1)}
+          initialState={activeInitialDraft}
+          onStateChange={handleParserStateChange}
+          onTriggerAutoRest={() => setAutoRestSignal((prev) => prev + 1)}
+          onWorkoutSaved={handleWorkoutSaved}
         />
       </div>
     </div>

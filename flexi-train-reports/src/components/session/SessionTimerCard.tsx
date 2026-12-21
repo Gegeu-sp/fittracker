@@ -1,5 +1,16 @@
 import { useEffect, useState, type MutableRefObject } from "react";
-import { Bell, BellOff, Hourglass, Pause, Play, RotateCcw, Timer } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  Hourglass,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Sun,
+  Timer,
+} from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -7,40 +18,81 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/hooks/use-toast";
-import { useSessionTimers } from "@/hooks/useSessionTimers";
+import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
+import { useSessionTimers, type SessionTimerSnapshot } from "@/hooks/useSessionTimers";
 import { parseRestDurationInput, REST_PRESETS_SECONDS } from "@/lib/sessionTimers";
 
 interface SessionTimerCardProps {
   elapsedSecondsRef: MutableRefObject<number>;
+  timerSnapshotRef: MutableRefObject<SessionTimerSnapshot>;
+  initialSnapshot?: Partial<SessionTimerSnapshot> | null;
+  onSnapshotChange?: (snapshot: SessionTimerSnapshot) => void;
+  autoRestSignal?: number;
   resetSignal?: number;
 }
 
 const SessionTimerCard = ({
   elapsedSecondsRef,
+  timerSnapshotRef,
+  initialSnapshot,
+  onSnapshotChange,
+  autoRestSignal = 0,
   resetSignal = 0,
 }: SessionTimerCardProps) => {
-  const { session, rest } = useSessionTimers(60);
-  const [restInputValue, setRestInputValue] = useState("60");
+  const { session, rest, getTimerSnapshot } = useSessionTimers(60, initialSnapshot);
+  const [restInputValue, setRestInputValue] = useState(() =>
+    String(initialSnapshot?.configuredRestSeconds ?? 60),
+  );
+  const [wakeLockEnabled, setWakeLockEnabled] = useState(false);
+  const wakeLock = useScreenWakeLock(wakeLockEnabled);
 
   useEffect(() => {
     elapsedSecondsRef.current = session.elapsedSeconds;
   }, [session.elapsedSeconds, elapsedSecondsRef]);
 
   useEffect(() => {
+    const snapshot = getTimerSnapshot();
+    timerSnapshotRef.current = snapshot;
+    onSnapshotChange?.(snapshot);
+  }, [
+    session.isRunning,
+    session.elapsedSeconds,
+    rest.configuredSeconds,
+    rest.remainingSeconds,
+    rest.status,
+    getTimerSnapshot,
+    timerSnapshotRef,
+    onSnapshotChange,
+  ]);
+
+  useEffect(() => {
     if (resetSignal > 0) {
       session.reset();
       rest.reset();
       elapsedSecondsRef.current = 0;
+      setRestInputValue(String(rest.configuredSeconds));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetSignal]);
+
+  useEffect(() => {
+    if (autoRestSignal > 0) {
+      rest.start(rest.configuredSeconds);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRestSignal]);
 
   const progressPercentage =
     rest.configuredSeconds > 0
       ? Math.max(0, Math.min(100, (rest.remainingSeconds / rest.configuredSeconds) * 100))
       : 0;
 
-  const handleApplyRestDuration = (shouldStart = false) => {
+  const handleApplyRestDuration = (shouldStart = false, silentWhenUnchanged = false) => {
+    const trimmed = restInputValue.trim();
+    if (silentWhenUnchanged && trimmed === String(rest.configuredSeconds)) {
+      return;
+    }
+
     const parsed = parseRestDurationInput(restInputValue, -1);
     if (parsed === -1) {
       setRestInputValue(String(rest.configuredSeconds));
@@ -81,10 +133,28 @@ const SessionTimerCard = ({
       <CardContent className="space-y-6">
         {/* Cronômetro geral da sessão */}
         <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Cronômetro da Sessão
             </span>
+
+            {wakeLock.isSupported && (
+              <div className="flex items-center gap-1.5">
+                <Sun
+                  className={`h-3.5 w-3.5 ${
+                    wakeLock.isActive ? "text-amber-500" : "text-muted-foreground"
+                  }`}
+                />
+                <Label htmlFor="wake-lock-toggle" className="text-xs text-muted-foreground">
+                  Manter tela acesa
+                </Label>
+                <Switch
+                  id="wake-lock-toggle"
+                  checked={wakeLockEnabled}
+                  onCheckedChange={setWakeLockEnabled}
+                />
+              </div>
+            )}
           </div>
 
           <div className="text-4xl font-bold tracking-tight text-foreground tabular-nums text-center py-1">
@@ -149,12 +219,38 @@ const SessionTimerCard = ({
           </div>
 
           <div className="space-y-2">
-            <div
-              className={`text-4xl font-bold tracking-tight tabular-nums text-center ${
-                rest.status === "finished" ? "text-success animate-pulse" : "text-primary"
-              }`}
-            >
-              {rest.formattedRemaining}
+            <div className="flex items-center justify-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => rest.adjust(-15)}
+                aria-label="Reduzir descanso em 15 segundos"
+                className="h-8 px-2.5 text-xs tabular-nums border-primary/30 hover:bg-primary/10"
+              >
+                <Minus className="h-3.5 w-3.5 mr-1" />
+                15s
+              </Button>
+
+              <div
+                className={`text-4xl font-bold tracking-tight tabular-nums text-center min-w-[116px] ${
+                  rest.status === "finished" ? "text-success animate-pulse" : "text-primary"
+                }`}
+              >
+                {rest.formattedRemaining}
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => rest.adjust(15)}
+                aria-label="Aumentar descanso em 15 segundos"
+                className="h-8 px-2.5 text-xs tabular-nums border-primary/30 hover:bg-primary/10"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" />
+                15s
+              </Button>
             </div>
 
             <div className="h-2 w-full rounded-full bg-secondary overflow-hidden">
@@ -177,6 +273,7 @@ const SessionTimerCard = ({
                 id="rest-duration-input"
                 value={restInputValue}
                 onChange={(e) => setRestInputValue(e.target.value)}
+                onBlur={() => handleApplyRestDuration(false, true)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
