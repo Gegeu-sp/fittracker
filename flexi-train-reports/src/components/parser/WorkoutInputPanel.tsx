@@ -1,9 +1,22 @@
-import { Activity, Brain, Save, Zap } from "lucide-react";
+import { useMemo } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  Brain,
+  Copy,
+  Loader2,
+  Pencil,
+  Save,
+  X,
+  Zap,
+} from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Select,
   SelectContent,
@@ -11,45 +24,89 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { parseStudentObjectives } from "@/lib/studentObjectives";
+import type { UnrecognizedWorkoutLine } from "@/lib/workoutParserModel";
 import type { Database } from "@/integrations/supabase/types";
 
 type AlunoRow = Database["public"]["Tables"]["alunos"]["Row"];
 
 interface WorkoutInputPanelProps {
   alunos: AlunoRow[];
+  selectedAluno?: AlunoRow;
   selectedAlunoId: string;
   dataTreino: string;
   tipoTreino: string;
   workoutText: string;
   editingId: string | null;
   hasParsedWorkout: boolean;
+  unrecognizedLines: UnrecognizedWorkoutLine[];
   isSaving: boolean;
+  isCopyingLast: boolean;
   onSelectAluno: (alunoId: string) => void;
   onChangeDataTreino: (date: string) => void;
   onChangeTipoTreino: (tipo: string) => void;
   onChangeWorkoutText: (text: string) => void;
   onParse: () => void;
   onUseExample: () => void;
+  onCopyLastWorkout: () => void;
+  onCancelEdit: () => void;
   onSave: () => void;
+}
+
+const STATUS_PRIORITY: Record<string, number> = {
+  ativo: 0,
+  pausado: 1,
+  inativo: 2,
+};
+
+const UNRECOGNIZED_REASON_LABEL: Record<UnrecognizedWorkoutLine["reason"], string> = {
+  invalid_format: "formato não reconhecido",
+  missing_exercise: "série sem nome de exercício acima",
+  missing_sets: "exercício sem séries válidas",
+};
+
+function getStatusLabel(status: string): string {
+  if (status === "ativo") return "Ativo";
+  if (status === "pausado") return "Pausado";
+  return "Inativo";
 }
 
 const WorkoutInputPanel = ({
   alunos,
+  selectedAluno,
   selectedAlunoId,
   dataTreino,
   tipoTreino,
   workoutText,
   editingId,
   hasParsedWorkout,
+  unrecognizedLines,
   isSaving,
+  isCopyingLast,
   onSelectAluno,
   onChangeDataTreino,
   onChangeTipoTreino,
   onChangeWorkoutText,
   onParse,
   onUseExample,
+  onCopyLastWorkout,
+  onCancelEdit,
   onSave,
 }: WorkoutInputPanelProps) => {
+  const sortedAlunos = useMemo(() => {
+    return [...alunos].sort((a, b) => {
+      const rankA = STATUS_PRIORITY[a.status] ?? 3;
+      const rankB = STATUS_PRIORITY[b.status] ?? 3;
+      if (rankA !== rankB) return rankA - rankB;
+      return a.nome.localeCompare(b.nome, "pt-BR");
+    });
+  }, [alunos]);
+
+  const selectedObjectives = useMemo(
+    () => parseStudentObjectives(selectedAluno?.objetivo).allItems,
+    [selectedAluno?.objetivo],
+  );
+
   return (
     <Card className="card-fitness">
       <CardHeader>
@@ -60,17 +117,43 @@ const WorkoutInputPanel = ({
       </CardHeader>
 
       <CardContent className="space-y-4">
+        {editingId && (
+          <Alert className="border-amber-500/40 bg-amber-500/10 flex flex-wrap items-center justify-between gap-2 py-3">
+            <div className="flex items-center gap-2 text-xs text-foreground">
+              <Pencil className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+              <span>Editando um treino já salvo no histórico.</span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onCancelEdit}
+              className="h-7 text-xs shrink-0"
+            >
+              <X className="h-3.5 w-3.5 mr-1" />
+              Cancelar edição
+            </Button>
+          </Alert>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label>Aluno *</Label>
+            <Label htmlFor="parser-student-select">Aluno *</Label>
             <Select value={selectedAlunoId} onValueChange={onSelectAluno}>
-              <SelectTrigger>
+              <SelectTrigger id="parser-student-select">
                 <SelectValue placeholder="Selecione um aluno" />
               </SelectTrigger>
               <SelectContent>
-                {alunos.map((aluno) => (
+                {sortedAlunos.map((aluno) => (
                   <SelectItem key={aluno.id} value={aluno.id}>
-                    {aluno.nome}
+                    <span className="flex items-center gap-2">
+                      <span>{aluno.nome}</span>
+                      {aluno.status !== "ativo" && (
+                        <span className="text-[11px] text-muted-foreground">
+                          ({getStatusLabel(aluno.status)})
+                        </span>
+                      )}
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -78,8 +161,9 @@ const WorkoutInputPanel = ({
           </div>
 
           <div className="space-y-2">
-            <Label>Data do Treino</Label>
+            <Label htmlFor="parser-workout-date">Data do Treino</Label>
             <Input
+              id="parser-workout-date"
               type="date"
               value={dataTreino}
               onChange={(e) => onChangeDataTreino(e.target.value)}
@@ -87,9 +171,30 @@ const WorkoutInputPanel = ({
           </div>
         </div>
 
+        {selectedAluno && (
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border/60 bg-secondary/10 px-3 py-2 text-xs">
+            <Badge
+              variant={selectedAluno.status === "ativo" ? "default" : "outline"}
+              className="text-[11px]"
+            >
+              {getStatusLabel(selectedAluno.status)}
+            </Badge>
+            {selectedObjectives.length > 0 ? (
+              selectedObjectives.map((obj) => (
+                <Badge key={obj} variant="secondary" className="text-[11px] font-medium">
+                  {obj}
+                </Badge>
+              ))
+            ) : (
+              <span className="text-muted-foreground">Sem objetivos cadastrados</span>
+            )}
+          </div>
+        )}
+
         <div className="space-y-2">
-          <Label>Tipo de Treino (opcional)</Label>
+          <Label htmlFor="parser-workout-type">Tipo de Treino (opcional)</Label>
           <Input
+            id="parser-workout-type"
             placeholder="Ex: Treino A - Peito/Tríceps"
             value={tipoTreino}
             onChange={(e) => onChangeTipoTreino(e.target.value)}
@@ -97,7 +202,35 @@ const WorkoutInputPanel = ({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="workout-text">Cole ou digite a descrição do treino:</Label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label htmlFor="workout-text">Cole ou digite a descrição do treino:</Label>
+            <div className="flex flex-wrap gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onCopyLastWorkout}
+                disabled={!selectedAlunoId || isCopyingLast}
+                className="h-7 text-xs border-primary/30 hover:bg-primary/10"
+              >
+                {isCopyingLast ? (
+                  <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                ) : (
+                  <Copy className="h-3 w-3 mr-1" />
+                )}
+                Copiar último treino
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onUseExample}
+                className="h-7 text-xs border-primary/30 hover:bg-primary/10"
+              >
+                Usar Exemplo
+              </Button>
+            </div>
+          </div>
           <Textarea
             id="workout-text"
             placeholder={
@@ -109,25 +242,39 @@ const WorkoutInputPanel = ({
           />
         </div>
 
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={onParse} className="btn-fitness flex-1 min-w-[180px]">
-            <Brain className="h-4 w-4 mr-2" />
-            Processar Treino
-          </Button>
+        {unrecognizedLines.length > 0 && (
+          <Alert variant="destructive" className="py-3">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle className="text-xs font-semibold">
+              {unrecognizedLines.length} linha(s) não reconhecida(s) pelo Parser
+            </AlertTitle>
+            <AlertDescription className="text-xs space-y-1 mt-1">
+              {unrecognizedLines.slice(0, 5).map((issue) => (
+                <div key={`${issue.lineNumber}-${issue.text}`} className="truncate">
+                  <span className="font-semibold tabular-nums">Linha {issue.lineNumber}:</span>{" "}
+                  &ldquo;{issue.text}&rdquo; ({UNRECOGNIZED_REASON_LABEL[issue.reason]})
+                </div>
+              ))}
+              {unrecognizedLines.length > 5 && (
+                <div className="opacity-80">
+                  + {unrecognizedLines.length - 5} outra(s) linha(s) pendente(s) de revisão.
+                </div>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onUseExample}
-            className="border-primary/30 hover:bg-primary/10"
-          >
-            Usar Exemplo
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" onClick={onParse} className="btn-fitness flex-1 min-w-[180px]">
+            <Brain className="h-4 w-4 mr-2" />
+            Validar Treino
           </Button>
         </div>
 
         {hasParsedWorkout && (
-          <div className="pt-4 border-t border-border">
+          <div className="pt-4 border-t border-border space-y-2">
             <Button
+              type="button"
               onClick={onSave}
               disabled={isSaving || !selectedAlunoId}
               className="btn-fitness w-full"
@@ -144,6 +291,11 @@ const WorkoutInputPanel = ({
                 </>
               )}
             </Button>
+            {!selectedAlunoId && (
+              <p className="text-xs text-muted-foreground text-center">
+                Selecione um aluno acima para habilitar o salvamento.
+              </p>
+            )}
           </div>
         )}
 

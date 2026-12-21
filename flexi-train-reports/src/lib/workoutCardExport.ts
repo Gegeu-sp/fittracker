@@ -6,6 +6,11 @@ type DocumentWithFonts = Document & {
   };
 };
 
+export interface CapturePngOptions {
+  minHeight?: number;
+  backgroundColor?: string;
+}
+
 function nextAnimationFrame(): Promise<void> {
   return new Promise((resolve) => {
     if (typeof requestAnimationFrame === "function") {
@@ -16,12 +21,31 @@ function nextAnimationFrame(): Promise<void> {
   });
 }
 
+/**
+ * Selects a safe html2canvas scale factor so very tall workout cards do not
+ * exceed mobile browser canvas area limits and export blank PNGs.
+ */
+export function computeSafeExportScale(width: number, height: number): number {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return 1;
+  }
+
+  const areaAt2x = width * height * 4;
+  if (areaAt2x <= 12_000_000) return 2;
+  if (areaAt2x <= 24_000_000) return 1.5;
+  return 1;
+}
+
 export async function captureElementAsPngDataUrl(
   elementId: string,
-  minHeight = 1280
+  options: number | CapturePngOptions = 1280,
 ): Promise<string | null> {
   const element = document.getElementById(elementId);
   if (!element) return null;
+
+  const minHeight = typeof options === "number" ? options : (options.minHeight ?? 1280);
+  const backgroundColor =
+    typeof options === "number" ? "#0b1120" : (options.backgroundColor ?? "#0b1120");
 
   const originalDisplay = element.style.display;
   try {
@@ -35,11 +59,12 @@ export async function captureElementAsPngDataUrl(
 
     const width = element.scrollWidth || 720;
     const height = Math.max(minHeight, Math.ceil(element.scrollHeight));
+    const scale = computeSafeExportScale(width, height);
 
     const canvas = await html2canvas(element, {
-      scale: 2,
+      scale,
       useCORS: true,
-      backgroundColor: null,
+      backgroundColor,
       width,
       height,
       windowWidth: width,

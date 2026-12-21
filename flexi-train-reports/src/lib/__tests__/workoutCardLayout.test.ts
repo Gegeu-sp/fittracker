@@ -37,4 +37,13 @@ describe("computeWorkoutCardLayout", () => {
     expect(computeWorkoutCardLayout(5, "Maria Clara Almeida").titleFontSize).toBe(36); // 19 chars
     expect(computeWorkoutCardLayout(5, "Fernanda Cristina Oliveira").titleFontSize).toBe(30); // 26 chars
   });
+
+  it("reserves vertical safe-area padding for Stories across all density tiers", () => {
+    [1, 5, 8, 15].forEach((count) => {
+      const { spacing } = computeWorkoutCardLayout(count, "Aluno Teste");
+      const [top, , bottom] = spacing.contentPadding.split(" ").map((v) => Number.parseInt(v, 10));
+      expect(top).toBeGreaterThanOrEqual(64);
+      expect(bottom).toBeGreaterThanOrEqual(52);
+    });
+  });
 });

@@ -1,8 +1,11 @@
 import {
   Brain,
   CheckCircle,
+  Copy,
+  Eye,
   Instagram,
   MessageCircle,
+  Palette,
   Phone,
   Send,
   Target,
@@ -14,6 +17,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { Database } from "@/integrations/supabase/types";
 import { getExerciseTotalReps, type ParsedWorkout } from "@/lib/workoutParserModel";
+import {
+  getWorkoutCardTheme,
+  type WorkoutCardPreferences,
+} from "@/lib/workoutCardTheme";
 
 type AlunoRow = Database["public"]["Tables"]["alunos"]["Row"];
 
@@ -26,6 +33,9 @@ interface WorkoutResultPanelProps {
   canSend: boolean;
   isExporting: boolean;
   isSendingWhatsapp: boolean;
+  cardPreferences: WorkoutCardPreferences;
+  onOpenPreview: () => void;
+  onCopyText: () => void;
   onDownloadStory: () => void;
   onSendWhatsapp: () => void;
 }
@@ -39,17 +49,28 @@ const WorkoutResultPanel = ({
   canSend,
   isExporting,
   isSendingWhatsapp,
+  cardPreferences,
+  onOpenPreview,
+  onCopyText,
   onDownloadStory,
   onSendWhatsapp,
 }: WorkoutResultPanelProps) => {
+  const activeTheme = getWorkoutCardTheme(cardPreferences.themeId);
+
   return (
     <Card className="card-fitness">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <CheckCircle
-            className={`h-5 w-5 ${parsedWorkout ? "text-success" : "text-muted-foreground"}`}
-          />
-          Resultado do Processamento
+        <CardTitle className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="flex items-center gap-2">
+            <CheckCircle
+              className={`h-5 w-5 ${parsedWorkout ? "text-success" : "text-muted-foreground"}`}
+            />
+            Resultado em Tempo Real
+          </span>
+          <Badge variant="outline" className="text-[11px] font-medium gap-1.5">
+            <Palette className="h-3 w-3 text-primary" />
+            {activeTheme.label}
+          </Badge>
         </CardTitle>
       </CardHeader>
 
@@ -79,13 +100,13 @@ const WorkoutResultPanel = ({
 
             {/* Exercises List & Action Bar */}
             <div className="space-y-3">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <h4 className="font-medium text-primary flex items-center gap-2 shrink-0">
-                  <Target className="h-4 w-4" />
-                  Exercícios Identificados ({parsedWorkout.exercises.length})
-                </h4>
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="font-medium text-primary flex items-center gap-2 shrink-0">
+                    <Target className="h-4 w-4" />
+                    Exercícios Identificados ({parsedWorkout.exercises.length})
+                  </h4>
 
-                <div className="flex flex-wrap items-center gap-2">
                   {selectedAluno && (
                     <Badge
                       variant="outline"
@@ -116,18 +137,30 @@ const WorkoutResultPanel = ({
                       )}
                     </Badge>
                   )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={onOpenPreview}>
+                    <Eye className="h-4 w-4 mr-1.5" />
+                    Pré-visualizar
+                  </Button>
+
+                  <Button type="button" size="sm" variant="outline" onClick={onCopyText}>
+                    <Copy className="h-4 w-4 mr-1.5" />
+                    Copiar texto
+                  </Button>
 
                   <Button
                     type="button"
                     size="sm"
                     onClick={onDownloadStory}
                     disabled={isExporting}
-                    className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white"
+                    className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white"
                   >
                     {isExporting ? (
-                      <Zap className="h-4 w-4 mr-2 animate-spin" />
+                      <Zap className="h-4 w-4 mr-1.5 animate-spin" />
                     ) : (
-                      <Instagram className="h-4 w-4 mr-2" />
+                      <Instagram className="h-4 w-4 mr-1.5" />
                     )}
                     {isExporting ? "Gerando..." : "Story IG"}
                   </Button>
@@ -137,12 +170,17 @@ const WorkoutResultPanel = ({
                     size="sm"
                     onClick={onSendWhatsapp}
                     disabled={!canSend || isSendingWhatsapp}
+                    title={
+                      !canSend
+                        ? "Selecione um aluno com WhatsApp ou telefone cadastrado"
+                        : undefined
+                    }
                     className="bg-green-600 hover:bg-green-700 text-white"
                   >
                     {isSendingWhatsapp ? (
-                      <Zap className="h-4 w-4 mr-2 animate-spin" />
+                      <Zap className="h-4 w-4 mr-1.5 animate-spin" />
                     ) : (
-                      <Send className="h-4 w-4 mr-2" />
+                      <Send className="h-4 w-4 mr-1.5" />
                     )}
                     {isSendingWhatsapp ? "Enviando..." : "Enviar WhatsApp"}
                   </Button>
@@ -207,8 +245,8 @@ const WorkoutResultPanel = ({
           <div className="text-center py-12 text-muted-foreground">
             <Brain className="h-12 w-12 mx-auto mb-4 opacity-50" />
             <p>
-              Cole a descrição do treino e clique em &quot;Processar Treino&quot; para ver os
-              resultados
+              Cole ou digite a descrição do treino ao lado para visualizar o cálculo e personalizar
+              o cartão em tempo real.
             </p>
           </div>
         )}

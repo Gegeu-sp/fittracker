@@ -69,7 +69,7 @@ export function computeWorkoutCardLayout(
           gap: 12,
         },
         spacing: {
-          contentPadding: "52px 32px 36px",
+          contentPadding: "72px 32px 56px",
           sectionPadding: "26px",
           sectionGap: 26,
           itemPaddingY: 16,
@@ -101,7 +101,7 @@ export function computeWorkoutCardLayout(
           gap: 10,
         },
         spacing: {
-          contentPadding: "42px 28px 30px",
+          contentPadding: "72px 28px 56px",
           sectionPadding: "22px",
           sectionGap: 20,
           itemPaddingY: 12,
@@ -133,7 +133,7 @@ export function computeWorkoutCardLayout(
           gap: 8,
         },
         spacing: {
-          contentPadding: "32px 24px 24px",
+          contentPadding: "64px 24px 52px",
           sectionPadding: "16px",
           sectionGap: 14,
           itemPaddingY: 8,
@@ -165,7 +165,7 @@ export function computeWorkoutCardLayout(
           gap: 8,
         },
         spacing: {
-          contentPadding: "32px 24px 28px",
+          contentPadding: "64px 24px 52px",
           sectionPadding: "16px",
           sectionGap: 16,
           itemPaddingY: 8,
