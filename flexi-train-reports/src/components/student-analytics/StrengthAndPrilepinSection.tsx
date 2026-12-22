@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Award, BarChart2, Dumbbell, Target } from "lucide-react";
+import { AlertTriangle, Award, BarChart2, Dumbbell, Info, Target } from "lucide-react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   ComposedChart,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -19,7 +20,18 @@ import {
   type StudentAnalyticsResult,
 } from "@/lib/studentAnalytics";
 import { formatDateDisplay } from "@/lib/utils";
-import { formatDecimalPtBr, formatKg, formatPercentPtBr } from "@/lib/numberFormat";
+import {
+  formatCompactThousandsPtBr,
+  formatIntegerPtBr,
+  formatKg,
+  formatPercentPtBr,
+} from "@/lib/numberFormat";
+import {
+  computePrilepinGaugeSegments,
+  formatExerciseExecutionSummary,
+  formatWeekShortLabel,
+  getPrilepinZoneVerdict,
+} from "@/lib/strengthChartFormatting";
 import { useChartTheme } from "@/hooks/useChartTheme";
 import { ModernChartTooltip } from "@/components/charts/ChartTheme";
 import { Badge } from "@/components/ui/badge";
@@ -55,7 +67,27 @@ interface StrengthAndPrilepinSectionProps {
   onConfigChange: (next: AnalyticsConfig) => void;
 }
 
-const LINE_COLORS = ["#ff8c00", "#38bdf8", "#ec4899", "#22c55e", "#a855f7"];
+const LINE_COLORS = ["#10b981", "#38bdf8", "#f59e0b"];
+
+function formatMetricByConfig(value: number, metric: AnalyticsConfig["metric"]): string {
+  if (metric === "tonnage") return formatKg(value);
+  if (metric === "sets") return `${formatIntegerPtBr(value)} séries`;
+  return `${formatIntegerPtBr(value)} reps`;
+}
+
+function getVerdictBadgeClass(tone: "ok" | "info" | "warn" | "danger"): string {
+  switch (tone) {
+    case "ok":
+      return "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+    case "warn":
+      return "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300";
+    case "danger":
+      return "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300";
+    case "info":
+    default:
+      return "border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300";
+  }
+}
 
 export default function StrengthAndPrilepinSection({
   analytics,
@@ -68,13 +100,14 @@ export default function StrengthAndPrilepinSection({
   const [selectedSessionId, setSelectedSessionId] = useState<string>("");
   const [selectedExerciseKey, setSelectedExerciseKey] = useState<string>("");
 
+  // G1: inicia focado em 1 exercício principal para evitar misturar escalas incompatíveis
   useEffect(() => {
     setSelectedKeys((prev) => {
       const valid = prev.filter((k) =>
         availableSummaries.some((s) => s.exerciseKey === k),
       );
-      if (valid.length > 0) return valid;
-      return availableSummaries.slice(0, 4).map((s) => s.exerciseKey);
+      if (valid.length > 0) return valid.slice(0, 3);
+      return availableSummaries.slice(0, 1).map((s) => s.exerciseKey);
     });
   }, [availableSummaries]);
 
@@ -102,28 +135,45 @@ export default function StrengthAndPrilepinSection({
       if (prev.includes(key)) {
         return prev.length > 1 ? prev.filter((k) => k !== key) : prev;
       }
-      return [...prev.slice(-4), key];
+      // Limite máximo de 3 exercícios para manter o gráfico legível
+      return [...prev.slice(-2), key];
     });
   };
 
+  const focusSingleExercise = (key: string) => {
+    setSelectedKeys([key]);
+  };
+
+  const selectedSummaries = useMemo(
+    () => availableSummaries.filter((s) => selectedKeys.includes(s.exerciseKey)),
+    [availableSummaries, selectedKeys],
+  );
+
+  const colorByExerciseKey = useMemo(() => {
+    const map = new Map<string, string>();
+    selectedSummaries.forEach((summary, idx) => {
+      map.set(summary.exerciseKey, LINE_COLORS[idx % LINE_COLORS.length]);
+    });
+    return map;
+  }, [selectedSummaries]);
+
   const strengthChartData = useMemo(() => {
-    if (analytics.weeklySeries.length === 0 || selectedKeys.length === 0) {
+    if (analytics.weeklySeries.length === 0 || selectedSummaries.length === 0) {
       return [];
     }
     return analytics.weeklySeries.map((week, idx) => {
       const point: Record<string, string | number | null> = {
-        weekLabel: week.weekLabel,
+        weekDateLabel: formatWeekShortLabel(week.startDate),
+        weekRange: `${formatDateDisplay(week.startDate)} a ${formatDateDisplay(week.endDate)}`,
       };
-      for (const summary of availableSummaries) {
-        if (selectedKeys.includes(summary.exerciseKey)) {
-          const val = summary.weekly1Rm[idx]?.estimated1Rm ?? null;
-          point[summary.exerciseName] =
-            val !== null ? Math.round(val * 10) / 10 : null;
-        }
+      for (const summary of selectedSummaries) {
+        const val = summary.weekly1Rm[idx]?.estimated1Rm ?? null;
+        point[summary.exerciseName] =
+          val !== null ? Math.round(val * 10) / 10 : null;
       }
       return point;
     });
-  }, [analytics.weeklySeries, availableSummaries, selectedKeys]);
+  }, [analytics.weeklySeries, selectedSummaries]);
 
   const paretoData = analytics.exerciseRanking.slice(0, 10).map((item) => ({
     name:
@@ -140,6 +190,7 @@ export default function StrengthAndPrilepinSection({
       item.exerciseName.length > 22
         ? `${item.exerciseName.slice(0, 21)}…`
         : item.exerciseName,
+    fullName: item.exerciseName,
     value: Math.round(item.metricValue * 10) / 10,
   }));
 
@@ -172,56 +223,92 @@ export default function StrengthAndPrilepinSection({
     config.prilepinHypertrophyAdapt,
   ]);
 
-  const prilepinMaxScale = prilepin?.recommendedRange
-    ? Math.max(prilepin.recommendedRange[1] * 1.35, prilepin.totalReps * 1.15, 10)
-    : 40;
+  const prilepinVerdict = useMemo(
+    () => (prilepin ? getPrilepinZoneVerdict(prilepin) : null),
+    [prilepin],
+  );
+
+  const prilepinGauge = useMemo(() => {
+    if (!prilepin?.recommendedRange) return null;
+    return computePrilepinGaugeSegments(prilepin.recommendedRange, prilepin.totalReps);
+  }, [prilepin]);
+
+  const executionSummary = useMemo(
+    () => formatExerciseExecutionSummary(activeExercise),
+    [activeExercise],
+  );
+
+  const metricLabelShort =
+    config.metric === "tonnage"
+      ? "tonelagem (kg)"
+      : config.metric === "sets"
+        ? "séries"
+        : "repetições";
 
   return (
     <div className="space-y-6">
+      {/* Seção 1: Evolução de Força (1RM Estimado) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="card-fitness lg:col-span-2">
           <CardHeader>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+              <div className="space-y-1">
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <Dumbbell className="h-5 w-5 text-primary" />
-                  Evolução Semanal de 1RM Estimado
+                  Evolução de Força (1RM Estimado)
                 </CardTitle>
                 <CardDescription>
-                  Fórmula ativa: {config.oneRmFormula.toUpperCase()} (séries
-                  unilaterais calculadas pela repetição por lado).
+                  Estimativa da carga máxima para 1 repetição — linha subindo indica ganho de
+                  força real. Fórmula: {config.oneRmFormula.toUpperCase()}.
                 </CardDescription>
               </div>
-              <Badge variant="outline">{selectedKeys.length} selecionado(s)</Badge>
+              <Badge variant="outline" className="shrink-0">
+                {selectedSummaries.length}/3 selecionado(s)
+              </Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             {availableSummaries.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {availableSummaries.slice(0, 10).map((item) => {
-                  const selected = selectedKeys.includes(item.exerciseKey);
-                  return (
-                    <Button
-                      key={item.exerciseKey}
-                      type="button"
-                      size="sm"
-                      variant={selected ? "default" : "outline"}
-                      onClick={() => toggleExerciseKey(item.exerciseKey)}
-                      className="h-7 text-xs"
-                    >
-                      {item.exerciseName}
-                    </Button>
-                  );
-                })}
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {availableSummaries.slice(0, 12).map((item) => {
+                    const selected = selectedKeys.includes(item.exerciseKey);
+                    const dotColor = colorByExerciseKey.get(item.exerciseKey);
+                    return (
+                      <Button
+                        key={item.exerciseKey}
+                        type="button"
+                        size="sm"
+                        variant={selected ? "default" : "outline"}
+                        onClick={() => toggleExerciseKey(item.exerciseKey)}
+                        className="h-7 text-xs gap-1.5"
+                      >
+                        {selected && dotColor && (
+                          <span
+                            aria-hidden="true"
+                            className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-white/40"
+                            style={{ backgroundColor: dotColor }}
+                          />
+                        )}
+                        <span>{item.exerciseName}</span>
+                      </Button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                  <Info className="h-3.5 w-3.5 shrink-0 text-primary" />
+                  Começamos com 1 exercício para evitar misturar escalas (ex.: Leg Press vs. Rosca).
+                  Você pode comparar até 3 clicando nos botões acima.
+                </p>
               </div>
             )}
 
-            <div className="h-[280px] w-full">
+            <div className="h-[290px] w-full">
               {strengthChartData.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart
                     data={strengthChartData}
-                    margin={{ top: 10, right: 16, left: 0, bottom: 0 }}
+                    margin={{ top: 12, right: 18, left: 6, bottom: 4 }}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -229,7 +316,7 @@ export default function StrengthAndPrilepinSection({
                       stroke={chartTokens.gridStroke}
                     />
                     <XAxis
-                      dataKey="weekLabel"
+                      dataKey="weekDateLabel"
                       stroke={chartTokens.axisTickColor}
                       tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
@@ -240,24 +327,40 @@ export default function StrengthAndPrilepinSection({
                       tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
+                      width={56}
                       domain={["auto", "auto"]}
+                      tickFormatter={(v: number) => `${formatKg(v, { suffix: false })} kg`}
                     />
                     <RechartsTooltip
-                      content={<ModernChartTooltip />}
-                    />
-                    {availableSummaries
-                      .filter((s) => selectedKeys.includes(s.exerciseKey))
-                      .map((summary, idx) => (
-                        <Line
-                          key={summary.exerciseKey}
-                          type="monotone"
-                          dataKey={summary.exerciseName}
-                          stroke={LINE_COLORS[idx % LINE_COLORS.length]}
-                          strokeWidth={2.2}
-                          dot={{ r: 3 }}
-                          connectNulls
+                      content={
+                        <ModernChartTooltip
+                          labelFormatter={(label, payload) => {
+                            const row = payload[0]?.payload;
+                            return row?.weekRange
+                              ? `Semana de ${String(row.weekRange)}`
+                              : `Semana ${String(label)}`;
+                          }}
+                          valueFormatter={(val) => formatKg(Number(val))}
                         />
-                      ))}
+                      }
+                    />
+                    <Legend
+                      wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }}
+                      iconType="circle"
+                    />
+                    {selectedSummaries.map((summary, idx) => (
+                      <Line
+                        key={summary.exerciseKey}
+                        type="monotone"
+                        dataKey={summary.exerciseName}
+                        name={summary.exerciseName}
+                        stroke={LINE_COLORS[idx % LINE_COLORS.length]}
+                        strokeWidth={2.5}
+                        dot={{ r: 4, strokeWidth: 2 }}
+                        activeDot={{ r: 6 }}
+                        connectNulls
+                      />
+                    ))}
                   </LineChart>
                 </ResponsiveContainer>
               ) : (
@@ -273,7 +376,7 @@ export default function StrengthAndPrilepinSection({
           <CardHeader>
             <CardTitle className="text-base">Progressão no Período</CardTitle>
             <CardDescription>
-              1RM estimado inicial vs. atual por exercício.
+              Clique em um exercício para focá-lo no gráfico ao lado.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -285,42 +388,67 @@ export default function StrengthAndPrilepinSection({
                       <TableHead>Exercício</TableHead>
                       <TableHead className="text-right">Início</TableHead>
                       <TableHead className="text-right">Atual</TableHead>
-                      <TableHead className="text-right">Δ%</TableHead>
+                      <TableHead className="text-right">Evolução</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {availableSummaries.slice(0, 12).map((item) => (
-                      <TableRow key={item.exerciseKey}>
-                        <TableCell className="text-xs">
-                          <div className="font-medium">{item.exerciseName}</div>
-                          {item.hasHighRepWarning && (
-                            <div className="flex items-center gap-1 text-[10px] text-amber-400 mt-0.5">
-                              <AlertTriangle className="h-3 w-3" />
-                              &gt;12 reps (precisão reduzida)
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right text-xs metric-number">
-                          {formatDecimalPtBr(item.initial1Rm, 1)}
-                        </TableCell>
-                        <TableCell className="text-right text-xs font-semibold text-primary metric-number">
-                          {formatDecimalPtBr(item.current1Rm, 1)}
-                        </TableCell>
-                        <TableCell
-                          className={`text-right text-xs font-medium metric-number ${
-                            item.deltaPercent > 0
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : item.deltaPercent < 0
-                                ? "text-rose-600 dark:text-rose-400"
-                                : "text-muted-foreground"
+                    {availableSummaries.slice(0, 12).map((item) => {
+                      const deltaKg = item.current1Rm - item.initial1Rm;
+                      const isSelected = selectedKeys.includes(item.exerciseKey);
+                      const deltaLabel =
+                        deltaKg === 0
+                          ? `0 kg (${formatPercentPtBr(0)})`
+                          : `${deltaKg > 0 ? "+" : ""}${formatKg(deltaKg)} (${formatPercentPtBr(item.deltaPercent, { signed: true })})`;
+
+                      return (
+                        <TableRow
+                          key={item.exerciseKey}
+                          onClick={() => focusSingleExercise(item.exerciseKey)}
+                          className={`cursor-pointer transition-colors ${
+                            isSelected ? "bg-primary/10 hover:bg-primary/15" : "hover:bg-muted/50"
                           }`}
                         >
-                          {item.deltaPercent === 0
-                            ? formatPercentPtBr(0)
-                            : formatPercentPtBr(item.deltaPercent, { signed: true })}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                          <TableCell className="text-xs">
+                            <div className="font-medium flex items-center gap-1.5">
+                              {isSelected && (
+                                <span
+                                  aria-hidden="true"
+                                  className="h-2 w-2 rounded-full shrink-0"
+                                  style={{
+                                    backgroundColor:
+                                      colorByExerciseKey.get(item.exerciseKey) ?? LINE_COLORS[0],
+                                  }}
+                                />
+                              )}
+                              <span>{item.exerciseName}</span>
+                            </div>
+                            {item.hasHighRepWarning && (
+                              <div className="flex items-center gap-1 text-[10px] text-amber-500 mt-0.5">
+                                <AlertTriangle className="h-3 w-3" />
+                                &gt;12 reps (precisão reduzida)
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right text-xs metric-number whitespace-nowrap">
+                            {formatKg(item.initial1Rm)}
+                          </TableCell>
+                          <TableCell className="text-right text-xs font-semibold text-primary metric-number whitespace-nowrap">
+                            {formatKg(item.current1Rm)}
+                          </TableCell>
+                          <TableCell
+                            className={`text-right text-xs font-medium metric-number whitespace-nowrap ${
+                              deltaKg > 0
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : deltaKg < 0
+                                  ? "text-rose-600 dark:text-rose-400"
+                                  : "text-muted-foreground"
+                            }`}
+                          >
+                            {deltaLabel}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </div>
@@ -333,6 +461,7 @@ export default function StrengthAndPrilepinSection({
         </Card>
       </div>
 
+      {/* Seção 2: Pareto & Ranking com tooltips completos */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="card-fitness">
           <CardHeader>
@@ -344,7 +473,7 @@ export default function StrengthAndPrilepinSection({
                 </CardTitle>
                 <CardDescription>
                   {analytics.exerciseRanking.length > 0
-                    ? `${analytics.pareto80Count} de ${analytics.exerciseRanking.length} exercício(s) concentram 80% do volume`
+                    ? `${analytics.pareto80Count} de ${analytics.exerciseRanking.length} exercício(s) concentram 80% do estímulo. A linha rosa soma o % acumulado.`
                     : "Sem exercícios no período"}
                 </CardDescription>
               </div>
@@ -356,7 +485,7 @@ export default function StrengthAndPrilepinSection({
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart
                     data={paretoData}
-                    margin={{ top: 10, right: 16, left: 0, bottom: 20 }}
+                    margin={{ top: 10, right: 16, left: 4, bottom: 20 }}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -379,6 +508,11 @@ export default function StrengthAndPrilepinSection({
                       tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
+                      tickFormatter={(v: number) =>
+                        config.metric === "tonnage" && v >= 1000
+                          ? formatCompactThousandsPtBr(v)
+                          : formatIntegerPtBr(v)
+                      }
                     />
                     <YAxis
                       yAxisId="right"
@@ -392,7 +526,18 @@ export default function StrengthAndPrilepinSection({
                     />
                     <RechartsTooltip
                       cursor={{ fill: chartTokens.cursorFill }}
-                      content={<ModernChartTooltip />}
+                      content={
+                        <ModernChartTooltip
+                          labelFormatter={(label, payload) =>
+                            String(payload[0]?.payload?.fullName ?? label)
+                          }
+                          valueFormatter={(val, seriesName) =>
+                            seriesName === "% acumulado"
+                              ? formatPercentPtBr(Number(val))
+                              : formatMetricByConfig(Number(val), config.metric)
+                          }
+                        />
+                      }
                     />
                     <Bar
                       yAxisId="left"
@@ -428,7 +573,7 @@ export default function StrengthAndPrilepinSection({
               Ranking de Estímulo por Exercício
             </CardTitle>
             <CardDescription>
-              Top exercícios por {config.metric === "tonnage" ? "tonelagem (kg)" : config.metric === "sets" ? "séries" : "repetições"}.
+              Exercícios que mais contribuíram em {metricLabelShort} no período.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -451,6 +596,11 @@ export default function StrengthAndPrilepinSection({
                       tick={{ fill: chartTokens.axisTickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
+                      tickFormatter={(v: number) =>
+                        config.metric === "tonnage" && v >= 1000
+                          ? formatCompactThousandsPtBr(v)
+                          : formatIntegerPtBr(v)
+                      }
                     />
                     <YAxis
                       type="category"
@@ -463,7 +613,16 @@ export default function StrengthAndPrilepinSection({
                     />
                     <RechartsTooltip
                       cursor={{ fill: chartTokens.cursorFill }}
-                      content={<ModernChartTooltip />}
+                      content={
+                        <ModernChartTooltip
+                          labelFormatter={(label, payload) =>
+                            String(payload[0]?.payload?.fullName ?? label)
+                          }
+                          valueFormatter={(val) =>
+                            formatMetricByConfig(Number(val), config.metric)
+                          }
+                        />
+                      }
                     />
                     <Bar
                       dataKey="value"
@@ -483,23 +642,24 @@ export default function StrengthAndPrilepinSection({
         </Card>
       </div>
 
+      {/* Seção 3: Dose de Repetições por Intensidade (Guia de Prilepin) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="card-fitness lg:col-span-2">
           <CardHeader>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="space-y-1">
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <Target className="h-5 w-5 text-amber-400" />
-                  Tabela de Prilepin · Volume Útil vs. Excedente
+                  Dose de Repetições por Intensidade (Guia de Prilepin)
                 </CardTitle>
                 <CardDescription>
-                  Compara a intensidade (% do 1RM estimado) com o total de
-                  repetições realizadas na sessão.
+                  Mostra se o total de repetições feitas na sessão ficou abaixo, dentro ou acima da
+                  dose ideal para a carga usada.
                 </CardDescription>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <Label htmlFor="prilepin-adapt" className="text-xs cursor-pointer">
-                  Adaptar hipertrofia (×2)
+                  Modo Hipertrofia (faixa ×2)
                 </Label>
                 <Switch
                   id="prilepin-adapt"
@@ -519,7 +679,9 @@ export default function StrengthAndPrilepinSection({
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs">Sessão</Label>
+                    <Label htmlFor="prilepin-session-select" className="text-xs">
+                      Sessão
+                    </Label>
                     <Select
                       value={activeSession.id}
                       onValueChange={(id) => {
@@ -534,7 +696,7 @@ export default function StrengthAndPrilepinSection({
                         }
                       }}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id="prilepin-session-select">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -549,12 +711,14 @@ export default function StrengthAndPrilepinSection({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs">Exercício</Label>
+                    <Label htmlFor="prilepin-exercise-select" className="text-xs">
+                      Exercício
+                    </Label>
                     <Select
                       value={activeExercise?.normalizedName ?? ""}
                       onValueChange={setSelectedExerciseKey}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id="prilepin-exercise-select">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -568,96 +732,134 @@ export default function StrengthAndPrilepinSection({
                   </div>
                 </div>
 
-                {prilepin && (
+                {prilepin && prilepinVerdict && (
                   <div className="space-y-4">
-                    {prilepin.recommendedRange ? (
-                      <div className="space-y-2">
-                        <div className="relative h-8 w-full overflow-hidden rounded-lg border border-border bg-secondary/40">
-                          <div
-                            className="absolute inset-y-0 left-0 bg-sky-500/20"
-                            style={{
-                              width: `${Math.min(100, (prilepin.recommendedRange[0] / prilepinMaxScale) * 100)}%`,
-                            }}
-                          />
-                          <div
-                            className="absolute inset-y-0 bg-emerald-500/25"
-                            style={{
-                              left: `${Math.min(100, (prilepin.recommendedRange[0] / prilepinMaxScale) * 100)}%`,
-                              width: `${Math.max(2, ((prilepin.recommendedRange[1] - prilepin.recommendedRange[0]) / prilepinMaxScale) * 100)}%`,
-                            }}
-                          />
-                          <div
-                            className="absolute inset-y-0 w-1 bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
-                            style={{
-                              left: `${Math.min(98, (prilepin.totalReps / prilepinMaxScale) * 100)}%`,
-                            }}
-                          />
+                    {/* P2: Resumo direto da execução real */}
+                    <div className="rounded-xl border border-border/70 bg-muted/35 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                      <div className="space-y-0.5">
+                        <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+                          Executado nesta sessão
                         </div>
-                        <div className="flex justify-between text-[11px] text-muted-foreground">
-                          <span>0 reps</span>
-                          <span>
-                            Faixa recomendada: {prilepin.recommendedRange[0]}–
-                            {prilepin.recommendedRange[1]} reps
-                          </span>
-                          <span>{Math.round(prilepinMaxScale)} reps</span>
+                        <div className="font-semibold text-foreground metric-number">
+                          {executionSummary}
                         </div>
                       </div>
-                    ) : null}
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <Badge variant="outline" className="metric-number">
+                          1RM ref.: {formatKg(prilepin.reference1RmKg)}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className={getVerdictBadgeClass(prilepinVerdict.tone)}
+                        >
+                          {prilepinVerdict.badgeLabel}
+                        </Badge>
+                      </div>
+                    </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {/* P1: Medidor visual rotulado com 3 zonas e balão marcador */}
+                    {prilepin.recommendedRange && prilepinGauge && (
+                      <div className="space-y-2.5 pt-1">
+                        <div className="relative pt-8">
+                          <div
+                            className="absolute top-0 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-bold text-primary-foreground shadow-sm metric-number"
+                            style={{ left: `${prilepinGauge.markerLeftPct}%` }}
+                          >
+                            Feito: {formatIntegerPtBr(prilepin.totalReps)} reps
+                          </div>
+
+                          <div className="relative h-10 w-full overflow-hidden rounded-xl border border-border bg-secondary/40 flex text-[11px] font-semibold">
+                            <div
+                              className="h-full bg-sky-500/20 text-sky-700 dark:text-sky-300 flex items-center justify-center overflow-hidden border-r border-border/60"
+                              style={{ width: `${prilepinGauge.underWidthPct}%` }}
+                            >
+                              {prilepinGauge.underWidthPct >= 16 && "Abaixo"}
+                            </div>
+                            <div
+                              className="h-full bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 flex items-center justify-center overflow-hidden border-r border-border/60"
+                              style={{ width: `${prilepinGauge.idealWidthPct}%` }}
+                            >
+                              {prilepinGauge.idealWidthPct >= 18 && "Zona Ideal"}
+                            </div>
+                            <div
+                              className="h-full bg-amber-500/25 text-amber-700 dark:text-amber-300 flex items-center justify-center overflow-hidden"
+                              style={{ width: `${prilepinGauge.excessWidthPct}%` }}
+                            >
+                              {prilepinGauge.excessWidthPct >= 18 && "Excedente"}
+                            </div>
+
+                            <div
+                              aria-hidden="true"
+                              className="absolute inset-y-0 w-1 bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                              style={{ left: `${prilepinGauge.markerLeftPct}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                          <span className="flex items-center gap-1.5">
+                            <span className="h-2.5 w-2.5 rounded-sm bg-sky-500/50" />
+                            Abaixo (&lt;{prilepin.recommendedRange[0]} reps)
+                          </span>
+                          <span className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500/60" />
+                            Zona Ideal ({prilepin.recommendedRange[0]}–{prilepin.recommendedRange[1]} reps)
+                          </span>
+                          <span className="flex items-center gap-1.5">
+                            <span className="h-2.5 w-2.5 rounded-sm bg-amber-500/60" />
+                            Acima (&gt;{prilepin.recommendedRange[1]} reps)
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Indicadores numéricos claros */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 metric-number">
                       <div className="rounded-lg border border-border/60 bg-background/40 p-3 text-center">
                         <div className="text-lg font-bold">
                           {Math.round(prilepin.avgIntensityPercent)}%
                         </div>
                         <div className="text-[10px] uppercase text-muted-foreground">
-                          Intensidade (%1RM)
+                          Carga vs. 1RM
                         </div>
                       </div>
                       <div className="rounded-lg border border-border/60 bg-background/40 p-3 text-center">
                         <div className="text-lg font-bold">
-                          {prilepin.totalReps}
+                          {formatIntegerPtBr(prilepin.totalReps)}
                         </div>
                         <div className="text-[10px] uppercase text-muted-foreground">
-                          Reps executadas
+                          Reps feitas
                         </div>
                       </div>
                       <div className="rounded-lg border border-border/60 bg-background/40 p-3 text-center">
                         <div className="text-lg font-bold">
-                          {prilepin.optimalReps ?? "—"}
+                          {prilepin.optimalReps !== null
+                            ? formatIntegerPtBr(prilepin.optimalReps)
+                            : "—"}
                         </div>
                         <div className="text-[10px] uppercase text-muted-foreground">
-                          Ótimo da faixa
+                          Alvo ideal
                         </div>
                       </div>
                       <div className="rounded-lg border border-border/60 bg-background/40 p-3 text-center">
-                        <div className="text-lg font-bold">
-                          {prilepin.status === "optimal"
-                            ? "Na faixa"
-                            : prilepin.status === "under"
-                              ? "Abaixo"
-                              : prilepin.status === "excess"
-                                ? `+${prilepin.excessReps} exced.`
-                                : prilepin.status === "below_55"
-                                  ? "<55% 1RM"
-                                  : "Sem ref."}
+                        <div className="text-sm font-bold leading-7">
+                          {prilepinVerdict.badgeLabel}
                         </div>
                         <div className="text-[10px] uppercase text-muted-foreground">
-                          Enquadramento
+                          Resultado
                         </div>
                       </div>
                     </div>
 
-                    <p className="text-xs text-muted-foreground leading-relaxed rounded-lg border border-border/60 bg-background/40 p-3">
-                      {prilepin.status === "below_55"
-                        ? `Intensidade média de ${Math.round(prilepin.avgIntensityPercent)}% está abaixo de 55% do 1RM estimado (${formatKg(prilepin.reference1RmKg)}). A tabela clássica de Prilepin não se aplica a cargas metabólicas/leves.`
-                        : prilepin.status === "no_ref"
-                          ? "Sem referência de carga > 0 kg para estimar o 1RM deste exercício."
-                          : prilepin.status === "excess"
-                            ? `${prilepin.exerciseName} acumulou ${prilepin.excessReps} repetição(ões) acima do teto (${prilepin.recommendedRange?.[1]} reps) na faixa ${prilepin.zoneLabel} — possível volume excedente sob fadiga.`
-                            : prilepin.status === "under"
-                              ? `Abaixo do mínimo recomendado (${prilepin.recommendedRange?.[0]} reps) para a faixa ${prilepin.zoneLabel}.`
-                              : `${prilepin.exerciseName} executou ${prilepin.totalReps} reps dentro da faixa ótima (${prilepin.recommendedRange?.[0]}–${prilepin.recommendedRange?.[1]}) para ${prilepin.zoneLabel}.`}
-                    </p>
+                    {/* P3: Veredito em linguagem prática */}
+                    <div className="rounded-xl border border-border/70 bg-background/50 p-3.5 space-y-1">
+                      <div className="text-sm font-semibold text-foreground">
+                        {prilepinVerdict.headline}
+                      </div>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        {prilepinVerdict.detail}
+                      </p>
+                    </div>
                   </div>
                 )}
               </>
@@ -673,7 +875,7 @@ export default function StrengthAndPrilepinSection({
           <CardHeader>
             <CardTitle className="text-base">Referência de Prilepin</CardTitle>
             <CardDescription>
-              Guia clássico de força (Prilepin, 1975).
+              A faixa em que o exercício caiu aparece destacada abaixo.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -682,17 +884,28 @@ export default function StrengthAndPrilepinSection({
                 <TableRow>
                   <TableHead>% 1RM</TableHead>
                   <TableHead>Reps/série</TableHead>
-                  <TableHead className="text-right">Ótimo</TableHead>
+                  <TableHead className="text-right">Ideal</TableHead>
                   <TableHead className="text-right">Faixa</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {PRILEPIN_TABLE.map((row) => {
                   const mult = config.prilepinHypertrophyAdapt ? 2 : 1;
+                  const isActiveRow = prilepinVerdict?.activeRowLabel === row.label;
                   return (
-                    <TableRow key={row.label}>
+                    <TableRow
+                      key={row.label}
+                      className={isActiveRow ? "bg-primary/15 font-semibold" : undefined}
+                    >
                       <TableCell className="text-xs font-medium">
-                        {row.label}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span>{row.label}</span>
+                          {isActiveRow && (
+                            <Badge variant="default" className="text-[9px] h-4 px-1.5">
+                              Sua faixa
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="text-xs">{row.repsPerSet}</TableCell>
                       <TableCell className="text-right text-xs font-semibold text-primary">
@@ -707,8 +920,8 @@ export default function StrengthAndPrilepinSection({
               </TableBody>
             </Table>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Criada para levantamento olímpico; em hipertrofia e exercícios de
-              musculação, use a opção ×2 apenas como referência conceitual.
+              Criada originalmente para levantamento olímpico; no modo Hipertrofia, os valores são
+              dobrados como guia prático para musculação.
             </p>
           </CardContent>
         </Card>
