@@ -1,8 +1,15 @@
-import { Copy, Clock, Dumbbell, HeartPulse } from "lucide-react";
+import { Copy, Clock, Dumbbell, Gauge, HeartPulse, MessageCircle, Timer } from "lucide-react";
 import type { NormalizedSession } from "@/lib/studentAnalytics";
 import { formatDateDisplay } from "@/lib/utils";
 import { formatDecimalPtBr, formatKg } from "@/lib/numberFormat";
+import {
+  buildWhatsAppShareUrl,
+  formatSessionShareText,
+  resolveStudentPhone,
+  type StudentPhoneCandidate,
+} from "@/lib/whatsappShare";
 import type { WorkoutWithDetails } from "@/services/apiWorkouts";
+import { toast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,19 +24,39 @@ import {
 interface SessionDetailDrawerProps {
   session: NormalizedSession | null;
   originalWorkout: WorkoutWithDetails | null;
+  student?: (StudentPhoneCandidate & { nome?: string }) | null;
   open: boolean;
   onClose: () => void;
   onRepeatWorkout: (workout: WorkoutWithDetails) => void;
+  onLoadInLiveSession?: (workout: WorkoutWithDetails) => void;
 }
 
 export default function SessionDetailDrawer({
   session,
   originalWorkout,
+  student,
   open,
   onClose,
   onRepeatWorkout,
+  onLoadInLiveSession,
 }: SessionDetailDrawerProps) {
   if (!session) return null;
+
+  const studentName = student?.nome || originalWorkout?.aluno?.nome || "Aluno";
+  const resolvedPhone = resolveStudentPhone(student);
+
+  const handleOpenWhatsApp = () => {
+    const message = formatSessionShareText(studentName, session);
+    const url = buildWhatsAppShareUrl(message, student);
+    if (resolvedPhone.source === "none") {
+      toast({
+        title: "Sem telefone cadastrado",
+        description:
+          "Abrindo o WhatsApp com o resumo pronto para você escolher o contato manualmente.",
+      });
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
 
   return (
     <Sheet open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
@@ -40,7 +67,7 @@ export default function SessionDetailDrawer({
             <Badge variant="outline">{formatDateDisplay(session.date)}</Badge>
           </div>
           <SheetDescription>
-            {session.exercisesCount} exercício(s) • {session.setsCount} série(s)
+            {studentName} • {session.exercisesCount} exercício(s) • {session.setsCount} série(s)
             • {session.repsCount} repetições
           </SheetDescription>
         </SheetHeader>
@@ -57,12 +84,14 @@ export default function SessionDetailDrawer({
             </div>
             <div className="rounded-lg border border-border/60 bg-secondary/20 p-2.5 text-center">
               <div className="text-sm font-bold">
-                {session.acwrAtDate !== null
-                  ? formatDecimalPtBr(session.acwrAtDate, 2)
-                  : "—"}
+                {session.telemetry.hasRpe && session.telemetry.rpe !== null
+                  ? `PSE ${session.telemetry.rpe}/10`
+                  : session.acwrAtDate !== null
+                    ? formatDecimalPtBr(session.acwrAtDate, 2)
+                    : "—"}
               </div>
               <div className="text-[10px] uppercase text-muted-foreground">
-                ACWR do dia
+                {session.telemetry.hasRpe ? "Esforço" : "ACWR do dia"}
               </div>
             </div>
             <div className="rounded-lg border border-border/60 bg-secondary/20 p-2.5 text-center">
@@ -79,7 +108,9 @@ export default function SessionDetailDrawer({
             </div>
           </div>
 
-          {(session.telemetry.hasDuration || session.telemetry.hasHeartRate) && (
+          {(session.telemetry.hasDuration ||
+            session.telemetry.hasHeartRate ||
+            session.telemetry.hasRpe) && (
             <div className="flex flex-wrap gap-3 rounded-lg border border-border/60 bg-background/40 p-3 text-xs text-muted-foreground">
               {session.telemetry.durationMinutes !== null && (
                 <span className="flex items-center gap-1">
@@ -92,6 +123,13 @@ export default function SessionDetailDrawer({
                   <HeartPulse className="h-3.5 w-3.5 text-rose-400" />
                   FC média {session.telemetry.avgHrBpm} bpm (máx{" "}
                   {session.telemetry.maxHrBpm ?? "—"} bpm)
+                </span>
+              )}
+              {session.telemetry.hasRpe && session.telemetry.rpe !== null && (
+                <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
+                  <Gauge className="h-3.5 w-3.5" />
+                  PSE {session.telemetry.rpe}/10
+                  {session.telemetry.rpeLabel ? ` • ${session.telemetry.rpeLabel}` : ""}
                 </span>
               )}
             </div>
@@ -130,15 +168,13 @@ export default function SessionDetailDrawer({
                       key={idx}
                       className="rounded bg-secondary/40 px-2 py-1 font-mono text-xs"
                     >
-                      {s.series}×{s.repeticoesRaw}×{s.weightKg}kg
+                      {s.series}×{s.repeticoesRaw}×{formatKg(s.weightKg)}
                     </span>
                   ))}
                 </div>
 
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
-                  <span>
-                    Volume: {formatKg(ex.tonnageKg)}
-                  </span>
+                  <span>Volume: {formatKg(ex.tonnageKg)}</span>
                   <span>
                     1RM est. sessão:{" "}
                     {ex.bestEstimated1RmKg > 0
@@ -151,20 +187,55 @@ export default function SessionDetailDrawer({
           </div>
         </div>
 
-        <SheetFooter className="border-t border-border pt-3">
-          {originalWorkout && (
+        <SheetFooter className="border-t border-border pt-3 flex-col gap-2 sm:flex-col sm:space-x-0">
+          <div className="flex flex-col gap-1">
             <Button
               type="button"
-              className="btn-fitness w-full"
-              onClick={() => {
-                onClose();
-                onRepeatWorkout(originalWorkout);
-              }}
+              variant="outline"
+              className="w-full border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+              onClick={handleOpenWhatsApp}
             >
-              <Copy className="mr-2 h-4 w-4" />
-              Repetir este treino
+              <MessageCircle className="mr-2 h-4 w-4" />
+              Abrir no WhatsApp
             </Button>
-          )}
+            <p className="text-[11px] text-muted-foreground text-center">
+              {resolvedPhone.source === "whatsapp"
+                ? `Destino: ${resolvedPhone.display} (WhatsApp)`
+                : resolvedPhone.source === "telefone"
+                  ? `Destino: ${resolvedPhone.display} (Telefone)`
+                  : "Sem telefone vinculado — escolha o contato no WhatsApp"}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+            {originalWorkout && onLoadInLiveSession && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  onClose();
+                  onLoadInLiveSession(originalWorkout);
+                }}
+              >
+                <Timer className="mr-2 h-4 w-4 text-primary" />
+                Sessão ao Vivo
+              </Button>
+            )}
+            {originalWorkout && (
+              <Button
+                type="button"
+                className={`btn-fitness w-full ${!onLoadInLiveSession ? "sm:col-span-2" : ""}`}
+                onClick={() => {
+                  onClose();
+                  onRepeatWorkout(originalWorkout);
+                }}
+              >
+                <Copy className="mr-2 h-4 w-4" />
+                Repetir treino
+              </Button>
+            )}
+          </div>
         </SheetFooter>
       </SheetContent>
     </Sheet>

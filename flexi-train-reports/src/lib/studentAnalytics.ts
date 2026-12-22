@@ -92,6 +92,9 @@ export interface SessionTelemetry {
   hrSampleCount: number;
   hasDuration: boolean;
   hasHeartRate: boolean;
+  rpe: number | null;
+  rpeLabel: string | null;
+  hasRpe: boolean;
 }
 
 export interface NormalizedSet {
@@ -381,6 +384,9 @@ export function parseSessionTelemetry(
       hrSampleCount: 0,
       hasDuration: false,
       hasHeartRate: false,
+      rpe: null,
+      rpeLabel: null,
+      hasRpe: false,
     };
   }
 
@@ -415,6 +421,20 @@ export function parseSessionTelemetry(
     }
   }
 
+  let rpe: number | null = null;
+  let rpeLabel: string | null = null;
+  const rpeMatch = observacoes.match(
+    /PSE:\s*(\d{1,2})\s*\/\s*10(?:\s*\(([^)]+)\))?/i,
+  );
+  if (rpeMatch) {
+    const parsedRpe = Number.parseInt(rpeMatch[1], 10);
+    if (Number.isInteger(parsedRpe) && parsedRpe >= 1 && parsedRpe <= 10) {
+      rpe = parsedRpe;
+      const rawLabel = rpeMatch[2]?.trim();
+      rpeLabel = rawLabel ? rawLabel : null;
+    }
+  }
+
   return {
     durationSeconds,
     durationMinutes:
@@ -424,6 +444,9 @@ export function parseSessionTelemetry(
     hrSampleCount,
     hasDuration: durationSeconds !== null && durationSeconds > 0,
     hasHeartRate: avgHrBpm !== null || maxHrBpm !== null,
+    rpe,
+    rpeLabel,
+    hasRpe: rpe !== null,
   };
 }
 

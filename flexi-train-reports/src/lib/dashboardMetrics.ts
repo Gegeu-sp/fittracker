@@ -416,6 +416,7 @@ export function computeReportsSummary(
   workouts: WorkoutWithDetails[],
   periodDays: number,
   referenceDate: Date = new Date(),
+  alunoId?: string,
 ): ReportsSummary {
   const safeDays = Math.max(1, Math.round(periodDays));
   const todayMidnight = new Date(
@@ -425,11 +426,17 @@ export function computeReportsSummary(
   );
   const endDate = formatLocalIsoDate(todayMidnight);
   const startDate = formatLocalIsoDate(addLocalDays(todayMidnight, -(safeDays - 1)));
+  const filterByAluno = Boolean(alunoId && alunoId !== "all");
 
   const filtered = workouts.filter((w) => {
+    if (filterByAluno && w.aluno_id !== alunoId) return false;
     const d = (w.data_treino || "").split("T")[0];
     return d >= startDate && d <= endDate;
   });
+
+  const scopedStudents = filterByAluno
+    ? students.filter((s) => s.id === alunoId)
+    : students;
 
   let totalExercises = 0;
   let totalSets = 0;
@@ -536,7 +543,7 @@ export function computeReportsSummary(
     totalExercises,
     totalSets,
     studentsTrainedCount: trainedStudentIds.size,
-    totalRegisteredStudents: students.length,
+    totalRegisteredStudents: scopedStudents.length,
     avgSessionsPerWeek: Math.round((filtered.length / weeksSpan) * 10) / 10,
     weeklySessionsSeries,
     topActiveStudents,

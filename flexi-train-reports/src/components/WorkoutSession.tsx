@@ -14,6 +14,9 @@ import {
   saveSessionDraft,
   type SessionDraft,
 } from "@/lib/sessionDraft";
+import { serializeWorkoutToText } from "@/lib/workoutParserModel";
+import type { WorkoutWithDetails } from "@/services/apiWorkouts";
+import { toast } from "@/hooks/use-toast";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
 import SessionTimerCard from "./session/SessionTimerCard";
 import HeartRateBluetoothCard from "./session/HeartRateBluetoothCard";
@@ -35,7 +38,7 @@ const WorkoutSession = () => {
   const { user } = useAuth();
   const userId = user?.id;
 
-  const [initialDraft] = useState<SessionDraft | null>(() => loadSessionDraft(userId));
+  const [initialDraft, setInitialDraft] = useState<SessionDraft | null>(() => loadSessionDraft(userId));
   const [restoredBannerVisible, setRestoredBannerVisible] = useState(() => Boolean(initialDraft));
   const [sessionMountKey, setSessionMountKey] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
@@ -67,6 +70,7 @@ const WorkoutSession = () => {
     includeAutoSummary: initialDraft?.includeAutoSummary ?? true,
     autoRestOnComplete: initialDraft?.autoRestOnComplete ?? true,
     completedSetKeys: initialDraft?.completedSetKeys ?? [],
+    sessionRpe: initialDraft?.sessionRpe ?? null,
   });
 
   const persistCurrentDraft = useCallback(() => {
@@ -88,12 +92,73 @@ const WorkoutSession = () => {
   }, [userId]);
 
   useEffect(() => {
-    const state = location.state as { preselectedAlunoId?: string } | null;
+    const state = location.state as {
+      preselectedAlunoId?: string;
+      loadWorkout?: WorkoutWithDetails;
+    } | null;
+
+    if (state?.loadWorkout) {
+      const workout = state.loadWorkout;
+      const serialized = serializeWorkoutToText(
+        (workout.exercises || []).map((ex) => ({
+          nome: ex.nome,
+          exercise_sets: (ex.exercise_sets || []).map((s) => ({
+            series: s.series,
+            repeticoes: s.repeticoes,
+            peso: s.peso,
+          })),
+        })),
+      );
+      const loadedDraft: SessionDraft = {
+        schemaVersion: SESSION_DRAFT_SCHEMA_VERSION,
+        updatedAt: Date.now(),
+        selectedAlunoId: workout.aluno_id,
+        dataTreino: formatLocalIsoDate(new Date()),
+        tipoTreino: workout.tipo_treino || "",
+        workoutText: serialized,
+        manualNotes: "",
+        includeAutoSummary: true,
+        autoRestOnComplete: true,
+        completedSetKeys: [],
+        sessionRpe: null,
+        ...DEFAULT_TIMER_SNAPSHOT,
+        hrSummary: { ...INITIAL_HR_SUMMARY, recentSamples: [] },
+      };
+
+      elapsedSecondsRef.current = 0;
+      hrSummaryRef.current = { ...INITIAL_HR_SUMMARY, recentSamples: [] };
+      timerSnapshotRef.current = DEFAULT_TIMER_SNAPSHOT;
+      parserStateRef.current = {
+        selectedAlunoId: loadedDraft.selectedAlunoId,
+        dataTreino: loadedDraft.dataTreino,
+        tipoTreino: loadedDraft.tipoTreino,
+        workoutText: loadedDraft.workoutText,
+        manualNotes: loadedDraft.manualNotes,
+        includeAutoSummary: loadedDraft.includeAutoSummary,
+        autoRestOnComplete: loadedDraft.autoRestOnComplete,
+        completedSetKeys: loadedDraft.completedSetKeys,
+        sessionRpe: null,
+      };
+      setInitialDraft(loadedDraft);
+      setRestoredBannerVisible(false);
+      setPreselectedAlunoId(workout.aluno_id);
+      if (userId) {
+        saveSessionDraft(userId, loadedDraft);
+      }
+      setSessionMountKey((prev) => prev + 1);
+      window.history.replaceState({}, document.title);
+      toast({
+        title: "Treino carregado na Sessão ao Vivo",
+        description: "Aluno e roteiro preenchidos para a data de hoje.",
+      });
+      return;
+    }
+
     if (state?.preselectedAlunoId) {
       setPreselectedAlunoId(state.preselectedAlunoId);
       window.history.replaceState({}, document.title);
     }
-  }, [location.state]);
+  }, [location.state, userId]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -159,12 +224,14 @@ const WorkoutSession = () => {
       includeAutoSummary: true,
       autoRestOnComplete: true,
       completedSetKeys: [],
+      sessionRpe: null,
     };
+    setInitialDraft(null);
     setPreselectedAlunoId("");
     setSessionMountKey((prev) => prev + 1);
   }, [userId]);
 
-  const activeInitialDraft = sessionMountKey === 0 ? initialDraft : null;
+  const activeInitialDraft = initialDraft;
 
   return (
     <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">

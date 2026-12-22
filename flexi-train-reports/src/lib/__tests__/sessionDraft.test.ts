@@ -108,4 +108,34 @@ describe("sessionDraft", () => {
     expect(loadSessionDraft("user-1", storage)).toBeNull();
     expect(loadSessionDraft("user-2", storage)?.selectedAlunoId).toBe("aluno-2");
   });
+
+  it("persists valid sessionRpe (1-10), sanitizes invalid values and stays backwards-compatible", () => {
+    const storage = createMemoryStorage();
+    const onlyRpeDraft = makeDraft({
+      selectedAlunoId: "",
+      tipoTreino: "",
+      workoutText: "",
+      manualNotes: "",
+      completedSetKeys: [],
+      sessionBaseMs: 0,
+      sessionStartedAtMs: null,
+      restStatus: "idle",
+      hrSummary: { ...INITIAL_HR_SUMMARY, recentSamples: [] },
+      sessionRpe: 9,
+    });
+    expect(hasMeaningfulSessionDraft(onlyRpeDraft)).toBe(true);
+    saveSessionDraft("user-rpe", onlyRpeDraft, storage);
+    expect(loadSessionDraft("user-rpe", storage)?.sessionRpe).toBe(9);
+
+    const legacyPayload = makeDraft();
+    delete legacyPayload.sessionRpe;
+    saveSessionDraft("user-legacy", legacyPayload, storage);
+    expect(loadSessionDraft("user-legacy", storage)?.sessionRpe).toBeNull();
+
+    storage.setItem(
+      getSessionDraftKey("user-bad-rpe"),
+      JSON.stringify({ ...makeDraft(), sessionRpe: 15 }),
+    );
+    expect(loadSessionDraft("user-bad-rpe", storage)?.sessionRpe).toBeNull();
+  });
 });

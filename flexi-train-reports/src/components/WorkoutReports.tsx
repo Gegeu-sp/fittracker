@@ -7,7 +7,9 @@ import {
   Award,
   BarChart3,
   Calendar,
+  Download,
   PieChart,
+  Printer,
   Target,
   TrendingUp,
   Users,
@@ -21,6 +23,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -32,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { ModernChartTooltip } from "@/components/charts/ChartTheme";
 import { useChartTheme } from "@/hooks/useChartTheme";
+import { buildReportsCsv, triggerCsvDownload } from "@/lib/monthlyReportExport";
 import { formatDecimalPtBr, formatKg } from "@/lib/numberFormat";
 import { toast } from "@/hooks/use-toast";
 import { computeReportsSummary } from "@/lib/dashboardMetrics";
@@ -43,6 +47,7 @@ const WorkoutReports = () => {
   const navigate = useNavigate();
   const { tokens: chartTokens } = useChartTheme();
   const [selectedPeriod, setSelectedPeriod] = useState("30");
+  const [selectedAluno, setSelectedAluno] = useState("all");
 
   const {
     data: workouts = [],
@@ -73,9 +78,52 @@ const WorkoutReports = () => {
   }, [isWorkoutsError, isAlunosError]);
 
   const summary = useMemo(
-    () => computeReportsSummary(alunos, workouts, Number(selectedPeriod)),
-    [alunos, workouts, selectedPeriod],
+    () =>
+      computeReportsSummary(
+        alunos,
+        workouts,
+        Number(selectedPeriod),
+        undefined,
+        selectedAluno,
+      ),
+    [alunos, workouts, selectedPeriod, selectedAluno],
   );
+
+  const filteredPeriodWorkouts = useMemo(() => {
+    return workouts.filter((w) => {
+      if (selectedAluno !== "all" && w.aluno_id !== selectedAluno) return false;
+      const d = (w.data_treino || "").split("T")[0];
+      return d >= summary.startDate && d <= summary.endDate;
+    });
+  }, [workouts, selectedAluno, summary.startDate, summary.endDate]);
+
+  const selectedAlunoName = useMemo(() => {
+    if (selectedAluno === "all") return null;
+    return alunos.find((a) => a.id === selectedAluno)?.nome ?? null;
+  }, [alunos, selectedAluno]);
+
+  const handleExportCsv = () => {
+    if (filteredPeriodWorkouts.length === 0) {
+      toast({
+        title: "Sem dados para exportar",
+        description: "Nenhum treino corresponde aos filtros selecionados.",
+      });
+      return;
+    }
+
+    const csv = buildReportsCsv(filteredPeriodWorkouts);
+    const suffix = selectedAlunoName
+      ? selectedAlunoName.replace(/\s+/g, "_")
+      : "todos";
+    triggerCsvDownload(
+      csv,
+      `relatorio_fittracker_${suffix}_${summary.startDate}_a_${summary.endDate}.csv`,
+    );
+    toast({
+      title: "CSV exportado",
+      description: `${filteredPeriodWorkouts.length} sessão(ões) exportada(s) em formato compatível com Excel.`,
+    });
+  };
 
   if (isLoadingWorkouts || isLoadingAlunos) {
     return (
@@ -89,39 +137,83 @@ const WorkoutReports = () => {
   }
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">
+    <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6 print-report-page">
       <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
         {/* Header */}
-        <div className="space-y-2">
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
-              <BarChart3 className="h-5 w-5" />
-            </span>
-            Relatórios de Performance
-          </h1>
-          <p className="text-sm sm:text-base text-muted-foreground metric-number">
-            Consolidação operacional no fuso local ({formatDateDisplay(summary.startDate)} até{" "}
-            {formatDateDisplay(summary.endDate)}).
-          </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-2">
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary no-print">
+                <BarChart3 className="h-5 w-5" />
+              </span>
+              Relatórios de Performance
+            </h1>
+            <p className="text-sm sm:text-base text-muted-foreground metric-number">
+              Consolidação operacional no fuso local ({formatDateDisplay(summary.startDate)} até{" "}
+              {formatDateDisplay(summary.endDate)})
+              {selectedAlunoName ? ` • Aluno: ${selectedAlunoName}` : ""}.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 no-print">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              disabled={filteredPeriodWorkouts.length === 0}
+            >
+              <Download className="mr-1.5 h-4 w-4 text-primary" />
+              Exportar CSV
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => window.print()}
+            >
+              <Printer className="mr-1.5 h-4 w-4 text-primary" />
+              Imprimir / PDF
+            </Button>
+          </div>
         </div>
 
-        {/* Period Filter */}
-        <Card className="card-fitness">
+        {/* Period & Student Filter */}
+        <Card className="card-fitness no-print">
           <CardContent className="pt-6">
             <div className="flex flex-wrap items-center gap-4">
-              <Calendar className="h-5 w-5 text-primary shrink-0" />
-              <span className="text-sm font-medium">Período de análise:</span>
-              <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-                <SelectTrigger className="w-48">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="7">Últimos 7 dias</SelectItem>
-                  <SelectItem value="30">Últimos 30 dias</SelectItem>
-                  <SelectItem value="90">Últimos 90 dias</SelectItem>
-                  <SelectItem value="365">Último ano</SelectItem>
-                </SelectContent>
-              </Select>
+              <div className="flex items-center gap-2">
+                <Calendar className="h-5 w-5 text-primary shrink-0" />
+                <span className="text-sm font-medium">Período:</span>
+                <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
+                  <SelectTrigger className="w-44">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="7">Últimos 7 dias</SelectItem>
+                    <SelectItem value="30">Últimos 30 dias</SelectItem>
+                    <SelectItem value="90">Últimos 90 dias</SelectItem>
+                    <SelectItem value="365">Último ano</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Users className="h-5 w-5 text-primary shrink-0" />
+                <span className="text-sm font-medium">Aluno:</span>
+                <Select value={selectedAluno} onValueChange={setSelectedAluno}>
+                  <SelectTrigger className="w-56">
+                    <SelectValue placeholder="Todos os alunos" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos os alunos</SelectItem>
+                    {alunos.map((aluno) => (
+                      <SelectItem key={aluno.id} value={aluno.id}>
+                        {aluno.nome}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </CardContent>
         </Card>

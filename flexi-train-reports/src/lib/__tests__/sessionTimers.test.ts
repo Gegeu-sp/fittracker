@@ -100,4 +100,35 @@ describe("buildSessionNotes", () => {
       })
     ).toBeUndefined();
   });
+
+  it("always appends valid PSE (1-10) even when includeAutoSummary is false", () => {
+    expect(
+      buildSessionNotes({
+        elapsedSeconds: 1800,
+        hrSummary,
+        manualNotes: "Boa execução",
+        includeAutoSummary: false,
+        sessionRpe: 8,
+        sessionRpeLabel: "Muito difícil",
+      })
+    ).toBe("PSE: 8/10 (Muito difícil) • Boa execução");
+
+    expect(
+      buildSessionNotes({
+        elapsedSeconds: 0,
+        hrSummary: null,
+        includeAutoSummary: true,
+        sessionRpe: 7,
+      })
+    ).toBe("PSE: 7/10");
+
+    expect(
+      buildSessionNotes({
+        elapsedSeconds: 0,
+        hrSummary: null,
+        includeAutoSummary: true,
+        sessionRpe: 12,
+      })
+    ).toBeUndefined();
+  });
 });

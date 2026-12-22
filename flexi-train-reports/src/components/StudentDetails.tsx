@@ -331,9 +331,13 @@ const StudentDetails = () => {
               ? (originalWorkoutById.get(selectedSession.id) ?? null)
               : null
           }
+          student={student}
           open={Boolean(selectedSession)}
           onClose={() => setSelectedSession(null)}
           onRepeatWorkout={handleReuseWorkout}
+          onLoadInLiveSession={(workout) =>
+            navigate("/session", { state: { loadWorkout: workout } })
+          }
         />
 
         <StudentForm

@@ -5,7 +5,11 @@ import {
   Brain,
   CheckCircle,
   Copy,
+  Gauge,
+  History,
   Loader2,
+  Minus,
+  Plus,
   Save,
   Target,
   TrendingUp,
@@ -37,6 +41,15 @@ import { buildSessionNotes } from "@/lib/sessionTimers";
 import { parseStudentObjectives } from "@/lib/studentObjectives";
 import { formatIntegerPtBr, formatKg } from "@/lib/numberFormat";
 import {
+  DEFAULT_WEIGHT_STEP_KG,
+  PSE_SCALE,
+  adjustWorkoutSetInText,
+  findLastExerciseExecutionMap,
+  getPseEntry,
+  normalizeExerciseKey,
+} from "@/lib/sessionLiveHelpers";
+import { formatDateDisplay } from "@/lib/utils";
+import {
   findUnrecognizedWorkoutLines,
   getExerciseTotalReps,
   parseWorkoutTextModel,
@@ -53,6 +66,7 @@ export interface SessionParserFormState {
   includeAutoSummary: boolean;
   autoRestOnComplete: boolean;
   completedSetKeys: string[];
+  sessionRpe: number | null;
 }
 
 interface SessionParserSectionProps {
@@ -118,6 +132,9 @@ const SessionParserSection = ({
   const [completedSetKeys, setCompletedSetKeys] = useState<string[]>(
     () => initialState?.completedSetKeys ?? [],
   );
+  const [sessionRpe, setSessionRpe] = useState<number | null>(
+    () => initialState?.sessionRpe ?? null,
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [isCopyingLast, setIsCopyingLast] = useState(false);
   const [pendingCopyText, setPendingCopyText] = useState<{
@@ -141,6 +158,7 @@ const SessionParserSection = ({
       includeAutoSummary,
       autoRestOnComplete,
       completedSetKeys,
+      sessionRpe,
     });
   }, [
     selectedAlunoId,
@@ -151,6 +169,7 @@ const SessionParserSection = ({
     includeAutoSummary,
     autoRestOnComplete,
     completedSetKeys,
+    sessionRpe,
     onStateChange,
   ]);
 
@@ -158,6 +177,19 @@ const SessionParserSection = ({
     queryKey: ["students"],
     queryFn: getAlunos,
   });
+
+  const { data: studentWorkouts = [] } = useQuery({
+    queryKey: ["student-workouts", selectedAlunoId],
+    queryFn: () => getWorkoutsByAluno(selectedAlunoId),
+    enabled: Boolean(selectedAlunoId),
+  });
+
+  const lastExecutionMap = useMemo(
+    () => findLastExerciseExecutionMap(studentWorkouts),
+    [studentWorkouts],
+  );
+
+  const selectedPseEntry = useMemo(() => getPseEntry(sessionRpe), [sessionRpe]);
 
   useEffect(() => {
     if (isStudentsError) {
@@ -337,6 +369,8 @@ const SessionParserSection = ({
         hrSummary: hrSummaryRef.current,
         manualNotes,
         includeAutoSummary,
+        sessionRpe,
+        sessionRpeLabel: selectedPseEntry?.label ?? null,
       });
 
       await createWorkout({
@@ -358,6 +392,9 @@ const SessionParserSection = ({
       setSelectedAlunoId("");
       setWorkoutText("");
       setTipoTreino("");
+      setManualNotes("");
+      setCompletedSetKeys([]);
+      setSessionRpe(null);
       setManualNotes("");
       setCompletedSetKeys([]);
       setDataTreino(formatLocalIsoDate(new Date()));
@@ -521,6 +558,58 @@ const SessionParserSection = ({
               </Alert>
             )}
 
+            {/* Percepção Subjetiva de Esforço (PSE 1–10) */}
+            <div className="space-y-2 rounded-xl border border-border/70 bg-muted/25 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label className="text-xs font-semibold flex items-center gap-1.5">
+                  <Gauge className="h-3.5 w-3.5 text-amber-500" />
+                  Percepção Subjetiva de Esforço (PSE 1–10, opcional)
+                </Label>
+                {sessionRpe !== null && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSessionRpe(null)}
+                    className="h-6 px-2 text-xs text-muted-foreground"
+                  >
+                    Limpar
+                  </Button>
+                )}
+              </div>
+              <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
+                {PSE_SCALE.map((entry) => {
+                  const active = sessionRpe === entry.value;
+                  return (
+                    <Button
+                      key={entry.value}
+                      type="button"
+                      variant={active ? "default" : "outline"}
+                      size="sm"
+                      title={`${entry.value}/10 — ${entry.label}: ${entry.description}`}
+                      onClick={() => setSessionRpe(active ? null : entry.value)}
+                      className={`h-8 px-0 text-xs font-bold tabular-nums ${
+                        active
+                          ? entry.value >= 8
+                            ? "bg-rose-600 hover:bg-rose-700 text-white border-rose-600"
+                            : entry.value >= 5
+                              ? "bg-amber-500 hover:bg-amber-600 text-black border-amber-500"
+                              : "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
+                          : ""
+                      }`}
+                    >
+                      {entry.value}
+                    </Button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {selectedPseEntry
+                  ? `PSE ${selectedPseEntry.value}/10 — ${selectedPseEntry.label}: ${selectedPseEntry.description}`
+                  : "Selecione um nível de 1 a 10 para registrar automaticamente nas observações da sessão."}
+              </p>
+            </div>
+
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label htmlFor="session-notes">Observações da Sessão (opcional)</Label>
@@ -640,12 +729,15 @@ const SessionParserSection = ({
                   <div className="max-h-[420px] overflow-y-auto pr-1 space-y-2.5">
                     {parsedWorkout.exercises.map((exercise, index) => {
                       const totalRepsExercise = getExerciseTotalReps(exercise);
+                      const lastRef = selectedAlunoId
+                        ? lastExecutionMap.get(normalizeExerciseKey(exercise.name))
+                        : undefined;
                       return (
                         <div
                           key={`${exercise.name}-${index}`}
                           className="bg-secondary/10 p-3 rounded-lg border border-secondary/20"
                         >
-                          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 mb-2">
+                          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 mb-1.5">
                             <h5 className="font-medium text-foreground break-words">
                               <span className="text-primary/80 mr-1.5 tabular-nums">
                                 {index + 1}.
@@ -661,6 +753,22 @@ const SessionParserSection = ({
                             </Badge>
                           </div>
 
+                          {selectedAlunoId && (
+                            <div className="mb-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                              <History className="h-3 w-3 text-primary/75 shrink-0" />
+                              {lastRef ? (
+                                <span className="truncate" title={lastRef.setsSummary}>
+                                  Última vez ({formatDateDisplay(lastRef.date).slice(0, 5)}):{" "}
+                                  <strong className="text-foreground/90 font-medium">
+                                    {lastRef.setsSummary}
+                                  </strong>
+                                </span>
+                              ) : (
+                                <span>Sem registro anterior para este exercício</span>
+                              )}
+                            </div>
+                          )}
+
                           <div className="space-y-1.5">
                             {exercise.details.map((detail, detailIndex) => {
                               const setKey = `${index}:${detailIndex}:${detail.sets}x${detail.reps}x${detail.weight}`;
@@ -670,31 +778,114 @@ const SessionParserSection = ({
                               return (
                                 <div
                                   key={setKey}
-                                  className={`flex items-center justify-between gap-2 text-xs tabular-nums rounded-md px-2 py-1.5 transition-colors ${
+                                  className={`space-y-1.5 rounded-md px-2 py-1.5 transition-colors text-xs tabular-nums ${
                                     isDone
-                                      ? "bg-success/10 text-muted-foreground line-through"
+                                      ? "bg-success/10 text-muted-foreground"
                                       : "bg-background/40 text-muted-foreground"
                                   }`}
                                 >
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <Checkbox
-                                      id={checkboxId}
-                                      checked={isDone}
-                                      onCheckedChange={(checked) =>
-                                        toggleSetCompleted(setKey, checked === true)
-                                      }
-                                    />
-                                    <label
-                                      htmlFor={checkboxId}
-                                      className="cursor-pointer select-none truncate"
-                                    >
-                                      {detail.sets} série{detail.sets > 1 ? "s" : ""} × {detail.reps} rep ×{" "}
-                                      {formatKg(detail.weight)}
-                                    </label>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <Checkbox
+                                        id={checkboxId}
+                                        checked={isDone}
+                                        onCheckedChange={(checked) =>
+                                          toggleSetCompleted(setKey, checked === true)
+                                        }
+                                      />
+                                      <label
+                                        htmlFor={checkboxId}
+                                        className={`cursor-pointer select-none truncate ${isDone ? "line-through" : ""}`}
+                                      >
+                                        {detail.sets}×{detail.reps}×{formatKg(detail.weight)}
+                                      </label>
+                                    </div>
+                                    <span className="font-medium text-foreground/80 shrink-0">
+                                      = {formatKg(detail.volume)}
+                                    </span>
                                   </div>
-                                  <span className="font-medium text-foreground/80 shrink-0">
-                                    = {formatKg(detail.volume)}
-                                  </span>
+
+                                  <div className="flex flex-wrap items-center gap-1.5 pl-6">
+                                    <div className="inline-flex items-center gap-0.5 rounded border border-border/70 bg-card/80 px-1 py-0.5">
+                                      <button
+                                        type="button"
+                                        aria-label={`Diminuir carga de ${exercise.name} série ${detailIndex + 1}`}
+                                        onClick={() =>
+                                          setWorkoutText((prev) =>
+                                            adjustWorkoutSetInText(prev, {
+                                              exerciseIndex: index,
+                                              setIndex: detailIndex,
+                                              field: "weight",
+                                              delta: -DEFAULT_WEIGHT_STEP_KG,
+                                            }),
+                                          )
+                                        }
+                                        className="rounded p-0.5 hover:bg-muted text-foreground"
+                                      >
+                                        <Minus className="h-3 w-3" />
+                                      </button>
+                                      <span className="px-1 text-[10px] font-medium text-foreground/80">
+                                        {DEFAULT_WEIGHT_STEP_KG} kg
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label={`Aumentar carga de ${exercise.name} série ${detailIndex + 1}`}
+                                        onClick={() =>
+                                          setWorkoutText((prev) =>
+                                            adjustWorkoutSetInText(prev, {
+                                              exerciseIndex: index,
+                                              setIndex: detailIndex,
+                                              field: "weight",
+                                              delta: DEFAULT_WEIGHT_STEP_KG,
+                                            }),
+                                          )
+                                        }
+                                        className="rounded p-0.5 hover:bg-muted text-foreground"
+                                      >
+                                        <Plus className="h-3 w-3" />
+                                      </button>
+                                    </div>
+
+                                    <div className="inline-flex items-center gap-0.5 rounded border border-border/70 bg-card/80 px-1 py-0.5">
+                                      <button
+                                        type="button"
+                                        aria-label={`Diminuir repetições de ${exercise.name} série ${detailIndex + 1}`}
+                                        onClick={() =>
+                                          setWorkoutText((prev) =>
+                                            adjustWorkoutSetInText(prev, {
+                                              exerciseIndex: index,
+                                              setIndex: detailIndex,
+                                              field: "reps",
+                                              delta: -1,
+                                            }),
+                                          )
+                                        }
+                                        className="rounded p-0.5 hover:bg-muted text-foreground"
+                                      >
+                                        <Minus className="h-3 w-3" />
+                                      </button>
+                                      <span className="px-1 text-[10px] font-medium text-foreground/80">
+                                        rep
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label={`Aumentar repetições de ${exercise.name} série ${detailIndex + 1}`}
+                                        onClick={() =>
+                                          setWorkoutText((prev) =>
+                                            adjustWorkoutSetInText(prev, {
+                                              exerciseIndex: index,
+                                              setIndex: detailIndex,
+                                              field: "reps",
+                                              delta: 1,
+                                            }),
+                                          )
+                                        }
+                                        className="rounded p-0.5 hover:bg-muted text-foreground"
+                                      >
+                                        <Plus className="h-3 w-3" />
+                                      </button>
+                                    </div>
+                                  </div>
                                 </div>
                               );
                             })}

@@ -279,3 +279,55 @@
     transform: none !important;
   }
 }
+
+/* Impressão / PDF limpo para Relatório Mensal e Relatórios Gerais */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print,
+  header,
+  aside,
+  [data-sidebar],
+  [data-slot="sidebar"] {
+    display: none !important;
+  }
+
+  body.printing-portal-report > *:not(#fittracker-print-root) {
+    display: none !important;
+  }
+
+  body.printing-portal-report #fittracker-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .print-report-page {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 0 !important;
+    min-height: auto !important;
+  }
+
+  .print-report-page .card-fitness {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}

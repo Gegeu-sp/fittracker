@@ -183,4 +183,25 @@ describe("dashboardMetrics", () => {
       uniqueExercisesCount: 3,
     });
   });
+
+  it("filters computeReportsSummary by optional alunoId without breaking existing callers", () => {
+    const students = [
+      makeStudent("a1", "Ana Ativa", "ativo"),
+      makeStudent("a2", "Bruno Ativo", "ativo"),
+    ];
+    const workouts = [
+      makeWorkout("w1", "a1", "Ana Ativa", "2026-12-16", ["Supino Reto"], 1000),
+      makeWorkout("w2", "a2", "Bruno Ativo", "2026-12-15", ["Agachamento"], 2000),
+    ];
+
+    const allSummary = computeReportsSummary(students, workouts, 7, refDate);
+    expect(allSummary.totalWorkouts).toBe(2);
+    expect(allSummary.totalRegisteredStudents).toBe(2);
+
+    const anaSummary = computeReportsSummary(students, workouts, 7, refDate, "a1");
+    expect(anaSummary.totalWorkouts).toBe(1);
+    expect(anaSummary.totalRegisteredStudents).toBe(1);
+    expect(anaSummary.topActiveStudents[0].nome).toBe("Ana Ativa");
+    expect(anaSummary.topExercises[0].name).toBe("Supino Reto");
+  });
 });

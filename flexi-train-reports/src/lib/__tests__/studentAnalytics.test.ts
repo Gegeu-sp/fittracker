@@ -306,4 +306,26 @@ describe("studentAnalytics", () => {
     expect(invalidRange.dateRangeError).toBeTruthy();
     expect(invalidRange.sessions.length).toBe(0);
   });
+
+  it("extracts valid PSE (1-10) with or without label and ignores out-of-range values", () => {
+    const withLabel = parseSessionTelemetry(
+      "Duração da sessão: 00:45:00 • PSE: 8/10 (Muito difícil) • Boa técnica",
+    );
+    expect(withLabel.hasRpe).toBe(true);
+    expect(withLabel.rpe).toBe(8);
+    expect(withLabel.rpeLabel).toBe("Muito difícil");
+
+    const withoutLabel = parseSessionTelemetry("pse: 6/10");
+    expect(withoutLabel.hasRpe).toBe(true);
+    expect(withoutLabel.rpe).toBe(6);
+    expect(withoutLabel.rpeLabel).toBeNull();
+
+    const invalidZero = parseSessionTelemetry("PSE: 0/10 (Inválido)");
+    expect(invalidZero.hasRpe).toBe(false);
+    expect(invalidZero.rpe).toBeNull();
+
+    const invalidHigh = parseSessionTelemetry("PSE: 11/10 (Inválido)");
+    expect(invalidHigh.hasRpe).toBe(false);
+    expect(invalidHigh.rpe).toBeNull();
+  });
 });

@@ -10,6 +10,7 @@ import { getAlunos } from "@/services/apiAlunos";
 import { createWorkout, getWorkoutsByAluno, updateWorkout } from "@/services/apiWorkouts";
 import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
 import { sendWorkoutImage } from "@/services/apiWhatsapp";
+import { buildWhatsAppShareUrl, resolveStudentPhone } from "@/lib/whatsappShare";
 import { formatDateDisplay } from "@/lib/utils";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
 import type { PrefillParserState } from "@/lib/studentPeriodExport";
@@ -121,10 +122,11 @@ const WorkoutParser = () => {
   );
 
   const selectedAluno = alunos.find((a) => a.id === selectedAlunoId);
-  const usingWhatsapp = Boolean(selectedAluno?.whatsapp);
-  const fallbackTelefone = Boolean(selectedAluno?.telefone) && !usingWhatsapp;
-  const targetNumber = selectedAluno?.whatsapp || selectedAluno?.telefone || "";
-  const canSend = Boolean(selectedAluno && targetNumber);
+  const resolvedPhone = resolveStudentPhone(selectedAluno);
+  const usingWhatsapp = resolvedPhone.source === "whatsapp";
+  const fallbackTelefone = resolvedPhone.source === "telefone";
+  const targetNumber = resolvedPhone.display || "";
+  const canSend = Boolean(selectedAluno && resolvedPhone.normalized);
   const activeTheme = getWorkoutCardTheme(cardPreferences.themeId);
   const dateFormatted = formatDateDisplay(dataTreino);
 
@@ -410,6 +412,26 @@ const WorkoutParser = () => {
     }
   };
 
+  const handleOpenWhatsAppDirect = () => {
+    if (!parsedWorkout) return;
+    const text = formatWorkoutShareText({
+      parsedWorkout,
+      studentName: selectedAluno?.nome,
+      dateFormatted,
+      workoutType: tipoTreino,
+      brandHandle: cardPreferences.brandHandle,
+    });
+    const url = buildWhatsAppShareUrl(text, selectedAluno);
+    if (resolvedPhone.source === "none") {
+      toast({
+        title: "Sem telefone cadastrado",
+        description:
+          "Abrindo o WhatsApp com o texto pronto para você escolher o contato manualmente.",
+      });
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
   const handleRequestSendWhatsapp = () => {
     if (!parsedWorkout || !selectedAlunoId) {
       toast({
@@ -536,6 +558,7 @@ const WorkoutParser = () => {
             onOpenPreview={() => setPreviewOpen(true)}
             onCopyText={handleCopyShareText}
             onDownloadStory={handleDownloadStory}
+            onOpenWhatsAppDirect={handleOpenWhatsAppDirect}
             onSendWhatsapp={handleRequestSendWhatsapp}
           />
         </div>

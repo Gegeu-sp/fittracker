@@ -21,6 +21,7 @@ export interface SessionDraft {
   includeAutoSummary: boolean;
   autoRestOnComplete: boolean;
   completedSetKeys: string[];
+  sessionRpe?: number | null;
   sessionBaseMs: number;
   sessionStartedAtMs: number | null;
   configuredRestSeconds: number;
@@ -85,6 +86,18 @@ function isValidRestStatus(value: unknown): value is SessionDraftRestStatus {
   );
 }
 
+function sanitizeSessionRpe(value: unknown): number | null {
+  if (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 10
+  ) {
+    return value;
+  }
+  return null;
+}
+
 export function getSessionDraftKey(userId: string): string {
   return getScopedStorageKey(userId, SESSION_DRAFT_STORAGE_SUFFIX);
 }
@@ -110,8 +123,9 @@ export function hasMeaningfulSessionDraft(
   const hasChecklist = Boolean(
     Array.isArray(draft.completedSetKeys) && draft.completedSetKeys.length > 0,
   );
+  const hasRpe = sanitizeSessionRpe(draft.sessionRpe) !== null;
 
-  return hasTimerActivity || hasText || hasStudent || hasHr || hasChecklist;
+  return hasTimerActivity || hasText || hasStudent || hasHr || hasChecklist || hasRpe;
 }
 
 export function loadSessionDraft(
@@ -155,6 +169,7 @@ export function loadSessionDraft(
       completedSetKeys: Array.isArray(parsed.completedSetKeys)
         ? parsed.completedSetKeys.filter((item): item is string => typeof item === "string")
         : [],
+      sessionRpe: sanitizeSessionRpe(parsed.sessionRpe),
       sessionBaseMs:
         isFiniteNumber(parsed.sessionBaseMs) && parsed.sessionBaseMs >= 0
           ? parsed.sessionBaseMs

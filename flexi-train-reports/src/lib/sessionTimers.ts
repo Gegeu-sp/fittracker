@@ -72,6 +72,8 @@ export interface BuildSessionNotesParams {
   hrSummary?: HeartRateSessionSummary | null;
   manualNotes?: string;
   includeAutoSummary?: boolean;
+  sessionRpe?: number | null;
+  sessionRpeLabel?: string | null;
 }
 
 export function buildSessionNotes({
@@ -79,6 +81,8 @@ export function buildSessionNotes({
   hrSummary,
   manualNotes,
   includeAutoSummary = true,
+  sessionRpe,
+  sessionRpeLabel,
 }: BuildSessionNotesParams): string | undefined {
   const parts: string[] = [];
 
@@ -97,6 +101,16 @@ export function buildSessionNotes({
         .join(" | ");
       parts.push(`FC Bluetooth: ${hrMetrics} (${hrSummary.sampleCount} leituras)`);
     }
+  }
+
+  if (
+    typeof sessionRpe === "number" &&
+    Number.isInteger(sessionRpe) &&
+    sessionRpe >= 1 &&
+    sessionRpe <= 10
+  ) {
+    const trimmedLabel = sessionRpeLabel?.trim();
+    parts.push(trimmedLabel ? `PSE: ${sessionRpe}/10 (${trimmedLabel})` : `PSE: ${sessionRpe}/10`);
   }
 
   const trimmedManual = manualNotes?.trim();
