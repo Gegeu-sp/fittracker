@@ -26,6 +26,8 @@ import { getAlunoById } from "@/services/apiAlunos";
 import { getWorkoutsByAluno, type WorkoutWithDetails } from "@/services/apiWorkouts";
 import StudentMonthlyReport from "@/components/StudentMonthlyReport";
 import StudentForm from "@/components/StudentForm";
+import StudentActivePlanCard from "@/components/templates/StudentActivePlanCard";
+import { useExerciseCatalog } from "@/hooks/useExerciseCatalog";
 import type { Aluno } from "@/types/aluno";
 import { safeAvatarSrc, formatDateDisplay } from "@/lib/utils";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
@@ -50,6 +52,7 @@ const StudentDetails = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { catalog } = useExerciseCatalog();
   const [config, setConfig] = useState<AnalyticsConfig>(() => DEFAULT_ANALYTICS_CONFIG);
   const [selectedSession, setSelectedSession] = useState<NormalizedSession | null>(null);
   const [editOpen, setEditOpen] = useState(false);
@@ -69,8 +72,8 @@ const StudentDetails = () => {
   });
 
   const analytics = useMemo(
-    () => computeStudentAnalytics(workouts || [], config),
-    [workouts, config]
+    () => computeStudentAnalytics(workouts || [], config, catalog),
+    [workouts, config, catalog]
   );
 
   const originalWorkoutById = useMemo(
@@ -232,7 +235,7 @@ const StudentDetails = () => {
                 <Edit className="mr-2 h-4 w-4" />
                 Editar
               </Button>
-              <StudentMonthlyReport student={student as Aluno} workouts={workouts || []} />
+              <StudentMonthlyReport student={student as Aluno} workouts={workouts || []} catalog={catalog} />
               <Button
                 variant="outline"
                 onClick={() => navigate('/session', { state: { preselectedAlunoId: student.id } })}
@@ -247,6 +250,9 @@ const StudentDetails = () => {
             </div>
           </div>
         </div>
+
+        {/* Ficha Ativa (Rotação A/B/C) */}
+        <StudentActivePlanCard studentId={student.id} workouts={workouts || []} />
 
         {/* Analytics Control Bar */}
         <AnalyticsControlBar

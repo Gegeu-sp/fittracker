@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -25,6 +25,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { parseStudentObjectives } from "@/lib/studentObjectives";
+import type { ResolvedExerciseCatalog } from "@/lib/exerciseCatalog";
+import ExerciseAutocompleteBar from "./ExerciseAutocompleteBar";
 import type { UnrecognizedWorkoutLine } from "@/lib/workoutParserModel";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -42,6 +44,7 @@ interface WorkoutInputPanelProps {
   unrecognizedLines: UnrecognizedWorkoutLine[];
   isSaving: boolean;
   isCopyingLast: boolean;
+  catalog?: ResolvedExerciseCatalog;
   onSelectAluno: (alunoId: string) => void;
   onChangeDataTreino: (date: string) => void;
   onChangeTipoTreino: (tipo: string) => void;
@@ -83,6 +86,7 @@ const WorkoutInputPanel = ({
   unrecognizedLines,
   isSaving,
   isCopyingLast,
+  catalog,
   onSelectAluno,
   onChangeDataTreino,
   onChangeTipoTreino,
@@ -101,6 +105,9 @@ const WorkoutInputPanel = ({
       return a.nome.localeCompare(b.nome, "pt-BR");
     });
   }, [alunos]);
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [cursorPos, setCursorPos] = useState(0);
 
   const selectedObjectives = useMemo(
     () => parseStudentObjectives(selectedAluno?.objetivo).allItems,
@@ -232,14 +239,35 @@ const WorkoutInputPanel = ({
             </div>
           </div>
           <Textarea
+            ref={textareaRef}
             id="workout-text"
             placeholder={
               "Exemplo: Supino reto 3x12 com 80kg\nDesenvolvimento 4x10 com 32,5kg\nCrucifixo 3x15 com 20kg"
             }
             className="min-h-[220px] bg-input border-border focus:border-primary resize-y"
             value={workoutText}
-            onChange={(e) => onChangeWorkoutText(e.target.value)}
+            onChange={(e) => {
+              onChangeWorkoutText(e.target.value);
+              setCursorPos(e.target.selectionStart ?? e.target.value.length);
+            }}
+            onClick={(e) => setCursorPos(e.currentTarget.selectionStart ?? 0)}
+            onKeyUp={(e) => setCursorPos(e.currentTarget.selectionStart ?? 0)}
           />
+          {catalog && (
+            <ExerciseAutocompleteBar
+              value={workoutText}
+              cursorPosition={cursorPos}
+              catalog={catalog}
+              onSelectSuggestion={(nextText, nextCursor) => {
+                onChangeWorkoutText(nextText);
+                setCursorPos(nextCursor);
+                requestAnimationFrame(() => {
+                  textareaRef.current?.focus();
+                  textareaRef.current?.setSelectionRange(nextCursor, nextCursor);
+                });
+              }}
+            />
+          )}
         </div>
 
         {unrecognizedLines.length > 0 && (

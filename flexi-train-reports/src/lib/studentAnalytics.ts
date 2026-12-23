@@ -1,6 +1,10 @@
 import { parseEffectiveReps } from "@/lib/workoutParserModel";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
 import {
+  resolveExerciseCanonical,
+  type ResolvedExerciseCatalog,
+} from "@/lib/exerciseCatalog";
+import {
   formatDecimalPtBr,
   formatIntegerPtBr,
   formatKg,
@@ -720,6 +724,7 @@ function getMetricValue(
 function normalizeWorkout(
   workout: WorkoutWithDetails,
   formula: OneRmFormula,
+  catalog?: ResolvedExerciseCatalog,
 ): NormalizedSession {
   const date = (workout.data_treino || "").split("T")[0];
   const exercises: NormalizedExercise[] = (workout.exercises || []).map((ex) => {
@@ -757,11 +762,15 @@ function normalizeWorkout(
     );
     const hasHighRepSets = sets.some((s) => s.isHighRepLowPrecision);
 
+    const resolved = catalog
+      ? resolveExerciseCanonical(ex.nome, catalog, classifyMuscleGroup)
+      : null;
+
     return {
       id: ex.id,
-      name: ex.nome,
-      normalizedName: normalizeExerciseKey(ex.nome),
-      muscleGroup: classifyMuscleGroup(ex.nome),
+      name: resolved ? resolved.canonicalName : ex.nome,
+      normalizedName: resolved ? resolved.normalizedKey : normalizeExerciseKey(ex.nome),
+      muscleGroup: resolved ? resolved.primaryGroup : classifyMuscleGroup(ex.nome),
       setsCount,
       totalReps,
       tonnageKg,
@@ -807,6 +816,7 @@ function createEmptyMuscleTotals(): Record<MuscleGroup, number> {
 export function computeStudentAnalytics(
   workouts: WorkoutWithDetails[],
   rawConfig: AnalyticsConfig,
+  catalog?: ResolvedExerciseCatalog,
 ): StudentAnalyticsResult {
   const referenceDate = rawConfig.referenceDate
     ? new Date(
@@ -825,7 +835,7 @@ export function computeStudentAnalytics(
 
   const normalizedAll = workouts
     .filter((w) => Boolean(w.data_treino))
-    .map((w) => normalizeWorkout(w, rawConfig.oneRmFormula))
+    .map((w) => normalizeWorkout(w, rawConfig.oneRmFormula, catalog))
     .sort((a, b) => a.date.localeCompare(b.date));
 
   let dateRangeError: string | null = null;

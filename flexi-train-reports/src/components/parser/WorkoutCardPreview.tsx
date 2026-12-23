@@ -15,6 +15,7 @@ interface WorkoutCardPreviewProps {
   date: string;
   workoutType?: string;
   preferences?: WorkoutCardPreferences;
+  trainerSignatureLine?: string;
   previewMode?: "hidden" | "inline";
 }
 
@@ -25,6 +26,7 @@ const WorkoutCardPreview = ({
   date,
   workoutType,
   preferences = DEFAULT_WORKOUT_CARD_PREFS,
+  trainerSignatureLine,
   previewMode = "hidden",
 }: WorkoutCardPreviewProps) => {
   if (!parsedWorkout) return null;
@@ -35,6 +37,7 @@ const WorkoutCardPreview = ({
   const cleanWorkoutType = workoutType?.trim() ?? "";
   const cleanBrandHandle = preferences.brandHandle.trim();
   const cleanQuote = preferences.motivationalQuote.trim();
+  const cleanSignature = trainerSignatureLine?.trim() ?? "";
 
   const layout = computeWorkoutCardLayout(parsedWorkout.exercises.length, displayName);
   const { columns: cols, spacing, typography } = layout;
@@ -569,7 +572,7 @@ const WorkoutCardPreview = ({
         </section>
 
         {/* Rodapé totalmente personalizável e sem marca fixa de terceiros */}
-        {(cleanQuote || cleanBrandHandle) && (
+        {(cleanQuote || cleanBrandHandle || cleanSignature) && (
           <footer
             style={{
               marginTop: "auto",
@@ -613,17 +616,17 @@ const WorkoutCardPreview = ({
               </div>
             )}
 
-            {cleanBrandHandle && (
+            {(cleanSignature || cleanBrandHandle) && (
               <div
                 style={{
-                  fontSize: "16px",
+                  fontSize: "15px",
                   fontWeight: 700,
                   color: theme.textSecondary,
                   textAlign: "center",
                   letterSpacing: "0.4px",
                 }}
               >
-                {cleanBrandHandle}
+                {cleanSignature || cleanBrandHandle}
               </div>
             )}
           </footer>

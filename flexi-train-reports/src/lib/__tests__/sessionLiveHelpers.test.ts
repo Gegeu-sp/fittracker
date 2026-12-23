@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  EMPTY_EXERCISE_CATALOG_OVERRIDES,
+  mergeExerciseCatalog,
+} from "@/lib/exerciseCatalog";
+import {
   PSE_SCALE,
   adjustWorkoutSetInText,
   findLastExerciseExecutionMap,
@@ -131,5 +135,21 @@ describe("sessionLiveHelpers", () => {
         delta: 2,
       }),
     ).toBe(text);
+  });
+
+  it("resolves aliases via catalog when finding the last exercise execution", () => {
+    const catalog = mergeExerciseCatalog({
+      ...EMPTY_EXERCISE_CATALOG_OVERRIDES,
+      aliases: { "bench press": "Supino Reto" },
+    });
+    const history = [
+      makeHistoryWorkout("w1", "2026-12-12", "2026-12-12T10:00:00Z", [
+        { nome: "Bench Press", series: 3, reps: "8", peso: 80 },
+      ]),
+    ];
+    const map = findLastExerciseExecutionMap(history, undefined, catalog);
+    const ref = map.get("supino reto");
+    expect(ref?.exerciseName).toBe("Supino Reto");
+    expect(ref?.bestWeightKg).toBe(80);
   });
 });

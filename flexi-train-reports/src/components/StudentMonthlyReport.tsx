@@ -27,6 +27,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
+import { useTrainerProfile } from "@/hooks/useTrainerProfile";
+import type { ResolvedExerciseCatalog } from "@/lib/exerciseCatalog";
+import { formatTrainerSignatureLine } from "@/lib/trainerProfile";
 import {
   computeStudentMonthlyReport,
   formatMonthlyReportShareText,
@@ -47,20 +50,24 @@ import type { Aluno } from "@/types/aluno";
 interface StudentMonthlyReportProps {
   student: Aluno;
   workouts: WorkoutWithDetails[];
+  catalog?: ResolvedExerciseCatalog;
 }
 
 export default function StudentMonthlyReport({
   student,
   workouts,
+  catalog,
 }: StudentMonthlyReportProps) {
+  const { profile } = useTrainerProfile();
+  const trainerSignature = useMemo(() => formatTrainerSignatureLine(profile), [profile]);
   const currentYearMonth = useMemo(() => getCurrentYearMonth(), []);
   const monthOptions = useMemo(() => listAvailableMonths(workouts), [workouts]);
   const [selectedYearMonth, setSelectedYearMonth] = useState(currentYearMonth);
   const [isPrinting, setIsPrinting] = useState(false);
 
   const report = useMemo(
-    () => computeStudentMonthlyReport(workouts, selectedYearMonth),
-    [workouts, selectedYearMonth],
+    () => computeStudentMonthlyReport(workouts, selectedYearMonth, catalog),
+    [workouts, selectedYearMonth, catalog],
   );
 
   const resolvedPhone = useMemo(
@@ -101,7 +108,8 @@ export default function StudentMonthlyReport({
       return;
     }
 
-    const text = formatMonthlyReportShareText(student.nome, report);
+    const baseText = formatMonthlyReportShareText(student.nome, report);
+    const text = trainerSignature ? `${baseText}\n\n— ${trainerSignature}` : baseText;
     try {
       await navigator.clipboard.writeText(text);
       toast({
@@ -126,7 +134,8 @@ export default function StudentMonthlyReport({
       return;
     }
 
-    const text = formatMonthlyReportShareText(student.nome, report);
+    const baseText = formatMonthlyReportShareText(student.nome, report);
+    const text = trainerSignature ? `${baseText}\n\n— ${trainerSignature}` : baseText;
     const url = buildWhatsAppShareUrl(text, student);
     if (resolvedPhone.source === "none") {
       toast({
@@ -151,6 +160,12 @@ export default function StudentMonthlyReport({
         </div>
         <div className="text-right text-xs text-slate-500">
           FitTracker Pro
+          {trainerSignature && (
+            <>
+              <br />
+              <strong className="text-slate-700">{trainerSignature}</strong>
+            </>
+          )}
           <br />
           Emitido em {formatDateDisplay(new Date().toISOString())}
         </div>

@@ -71,3 +71,84 @@ export async function sendWorkoutImage(
   if (!res.ok) throw new Error(`Falha ao enviar mídia: ${res.status}`);
   return res.json();
 }
+
+export type WhatsappConnectionState =
+  | "not_configured"
+  | "connected"
+  | "connecting"
+  | "disconnected"
+  | "error";
+
+export interface WhatsappInstanceStatus {
+  state: WhatsappConnectionState;
+  instanceName: string | null;
+  detail: string | null;
+}
+
+export async function getInstanceStatus(name: string): Promise<WhatsappInstanceStatus> {
+  if (!isWhatsappConfigured()) {
+    return { state: "not_configured", instanceName: null, detail: null };
+  }
+
+  const { baseUrl, apiKey } = assertWhatsappConfigured();
+  try {
+    const res = await fetch(
+      `${baseUrl}/instance/connectionState/${encodeURIComponent(name)}`,
+      { headers: { apikey: apiKey } },
+    );
+    if (res.status === 404) {
+      return {
+        state: "disconnected",
+        instanceName: name,
+        detail: "Instância ainda não criada neste servidor.",
+      };
+    }
+    if (!res.ok) {
+      return {
+        state: "error",
+        instanceName: name,
+        detail: `Resposta inesperada do servidor (${res.status}).`,
+      };
+    }
+    const data = await res.json();
+    const rawState = String(
+      data?.instance?.state ?? data?.state ?? data?.status ?? "",
+    ).toLowerCase();
+
+    if (rawState === "open" || rawState === "connected") {
+      return { state: "connected", instanceName: name, detail: "Instância conectada." };
+    }
+    if (rawState === "connecting" || rawState === "qrcode") {
+      return {
+        state: "connecting",
+        instanceName: name,
+        detail: "Aguardando leitura do QR Code.",
+      };
+    }
+    return {
+      state: "disconnected",
+      instanceName: name,
+      detail: "Instância desconectada.",
+    };
+  } catch (error) {
+    return {
+      state: "error",
+      instanceName: name,
+      detail:
+        error instanceof Error
+          ? error.message
+          : "Não foi possível consultar o servidor WhatsApp.",
+    };
+  }
+}
+
+export async function logoutInstance(name: string): Promise<void> {
+  const { baseUrl, apiKey } = assertWhatsappConfigured();
+  const res = await fetch(`${baseUrl}/instance/logout/${encodeURIComponent(name)}`, {
+    method: "DELETE",
+    headers: { apikey: apiKey },
+  });
+  if (!res.ok) {
+    throw new Error(`Falha ao desconectar instância: ${res.status}`);
+  }
+}

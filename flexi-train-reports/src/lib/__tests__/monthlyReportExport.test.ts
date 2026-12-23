@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  EMPTY_EXERCISE_CATALOG_OVERRIDES,
+  mergeExerciseCatalog,
+} from "@/lib/exerciseCatalog";
+import {
   buildReportsCsv,
   computeStudentMonthlyReport,
   escapeCsvCell,
@@ -123,5 +127,21 @@ describe("monthlyReportExport", () => {
     expect(csv).toContain("05/12/2026");
     expect(csv).toContain(";8;");
     expect(csv).toContain('"PSE: 8/10 (Muito difícil)\nÓtimo foco"');
+  });
+
+  it("unifies exercise aliases when computing monthly PRs with catalog", () => {
+    const catalog = mergeExerciseCatalog({
+      ...EMPTY_EXERCISE_CATALOG_OVERRIDES,
+      aliases: { "supino barra": "Supino Reto" },
+    });
+    const list = [
+      makeWorkout("nov", "2026-11-10", "Peito", [{ nome: "Supino Barra", series: 3, reps: "10", peso: 60 }]),
+      makeWorkout("dec", "2026-12-10", "Peito", [{ nome: "Supino Reto", series: 3, reps: "10", peso: 70 }]),
+    ];
+    const report = computeStudentMonthlyReport(list, "2026-12", catalog);
+    const pr = report.personalRecords.find((item) => item.exerciseName === "Supino Reto");
+    expect(pr?.kind).toBe("pr");
+    expect(pr?.previousWeightKg).toBe(60);
+    expect(pr?.currentWeightKg).toBe(70);
   });
 });

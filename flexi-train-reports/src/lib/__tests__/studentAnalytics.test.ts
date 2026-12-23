@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  EMPTY_EXERCISE_CATALOG_OVERRIDES,
+  mergeExerciseCatalog,
+} from "../exerciseCatalog";
+import {
   analyzePrilepinForExercise,
   classifyMuscleGroup,
   computeMovingAverage,
@@ -327,5 +331,36 @@ describe("studentAnalytics", () => {
     const invalidHigh = parseSessionTelemetry("PSE: 11/10 (Inválido)");
     expect(invalidHigh.hasRpe).toBe(false);
     expect(invalidHigh.rpe).toBeNull();
+  });
+
+  it("consolidates exercise aliases and group overrides retroactively when catalog is supplied", () => {
+    const catalog = mergeExerciseCatalog({
+      ...EMPTY_EXERCISE_CATALOG_OVERRIDES,
+      aliases: { "supino reto barra": "Supino Reto" },
+      groupOverrides: { "supino reto": { primaryGroup: "Peito", secondaryGroups: ["Braços"] } },
+    });
+
+    const workouts = [
+      makeWorkout("w1", "2026-12-01", [
+        { nome: "Supino Reto Barra", sets: [{ series: 3, repeticoes: "10", peso: 60 }] },
+      ]),
+      makeWorkout("w2", "2026-12-10", [
+        { nome: "Supino Reto", sets: [{ series: 3, repeticoes: "10", peso: 70 }] },
+      ]),
+    ];
+
+    const result = computeStudentAnalytics(
+      workouts,
+      {
+        ...DEFAULT_ANALYTICS_CONFIG,
+        periodPreset: "all",
+        referenceDate: new Date(2026, 11, 22),
+      },
+      catalog,
+    );
+
+    expect(result.exerciseRanking).toHaveLength(1);
+    expect(result.exerciseRanking[0].exerciseName).toBe("Supino Reto");
+    expect(result.muscleWeeklyTotals.Peito).toBeGreaterThan(0);
   });
 });

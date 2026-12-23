@@ -1,3 +1,7 @@
+import {
+  resolveExerciseCanonical,
+  type ResolvedExerciseCatalog,
+} from "@/lib/exerciseCatalog";
 import { formatKg } from "@/lib/numberFormat";
 import {
   parseWorkoutTextModel,
@@ -66,6 +70,7 @@ function getDateOnly(iso: string | null | undefined): string {
 export function findLastExerciseExecutionMap(
   workouts: WorkoutWithDetails[],
   excludeWorkoutDate?: string,
+  catalog?: ResolvedExerciseCatalog,
 ): Map<string, LastExerciseReference> {
   const result = new Map<string, LastExerciseReference>();
 
@@ -81,7 +86,13 @@ export function findLastExerciseExecutionMap(
     if (excludeWorkoutDate && workoutDate === excludeWorkoutDate) continue;
 
     for (const exercise of workout.exercises || []) {
-      const key = normalizeExerciseKey(exercise.nome || "");
+      const resolved = catalog
+        ? resolveExerciseCanonical(exercise.nome || "", catalog)
+        : null;
+      const key = resolved
+        ? resolved.normalizedKey
+        : normalizeExerciseKey(exercise.nome || "");
+      const displayName = resolved ? resolved.canonicalName : exercise.nome;
       if (!key || result.has(key)) continue;
 
       const sets = exercise.exercise_sets || [];
@@ -110,7 +121,7 @@ export function findLastExerciseExecutionMap(
 
       result.set(key, {
         normalizedName: key,
-        exerciseName: exercise.nome,
+        exerciseName: displayName,
         date: workoutDate,
         setsSummary,
         bestWeightKg,

@@ -4,6 +4,7 @@ import { RotateCcw, Timer } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { useTrainerProfile } from "@/hooks/useTrainerProfile";
 import type { SessionTimerSnapshot } from "@/hooks/useSessionTimers";
 import { INITIAL_HR_SUMMARY, type HeartRateSessionSummary } from "@/lib/heartRateBluetooth";
 import {
@@ -36,6 +37,9 @@ const DEFAULT_TIMER_SNAPSHOT: SessionTimerSnapshot = {
 const WorkoutSession = () => {
   const location = useLocation();
   const { user } = useAuth();
+  const { profile: trainerProfile } = useTrainerProfile();
+  const defaultRestRef = useRef<number>(trainerProfile.defaultRestSeconds || 60);
+  defaultRestRef.current = trainerProfile.defaultRestSeconds || 60;
   const userId = user?.id;
 
   const [initialDraft, setInitialDraft] = useState<SessionDraft | null>(() => loadSessionDraft(userId));
@@ -91,11 +95,109 @@ const WorkoutSession = () => {
     }
   }, [userId]);
 
+  // Aplica o descanso padrão do Perfil Profissional somente em novas sessões ociosas (sem rascunho ativo)
+  useEffect(() => {
+    if (initialDraft) return;
+    const state = location.state as { loadWorkout?: unknown; prefillTemplate?: unknown } | null;
+    if (state?.loadWorkout || state?.prefillTemplate) return;
+    const snap = timerSnapshotRef.current;
+    const isCompletelyIdle =
+      snap.sessionBaseMs === 0 &&
+      snap.sessionStartedAtMs === null &&
+      snap.restStatus === "idle" &&
+      !hasMeaningfulSessionDraft({
+        ...parserStateRef.current,
+        ...snap,
+        hrSummary: hrSummaryRef.current,
+      });
+
+    if (
+      isCompletelyIdle &&
+      trainerProfile.defaultRestSeconds >= 5 &&
+      snap.configuredRestSeconds !== trainerProfile.defaultRestSeconds
+    ) {
+      timerSnapshotRef.current = {
+        ...snap,
+        configuredRestSeconds: trainerProfile.defaultRestSeconds,
+        restRemainingSeconds: trainerProfile.defaultRestSeconds,
+      };
+      setInitialDraft({
+        schemaVersion: SESSION_DRAFT_SCHEMA_VERSION,
+        updatedAt: Date.now(),
+        ...parserStateRef.current,
+        ...timerSnapshotRef.current,
+        hrSummary: hrSummaryRef.current,
+      });
+      setSessionMountKey((prev) => prev + 1);
+    }
+  }, [trainerProfile.defaultRestSeconds, initialDraft, location.state]);
+
   useEffect(() => {
     const state = location.state as {
       preselectedAlunoId?: string;
       loadWorkout?: WorkoutWithDetails;
+      prefillTemplate?: { alunoId?: string; tipoTreino?: string; workoutText: string };
     } | null;
+
+    if (state?.prefillTemplate) {
+      const tpl = state.prefillTemplate;
+      const defaultRest = defaultRestRef.current;
+      const loadedDraft: SessionDraft = {
+        schemaVersion: SESSION_DRAFT_SCHEMA_VERSION,
+        updatedAt: Date.now(),
+        selectedAlunoId: tpl.alunoId || "",
+        dataTreino: formatLocalIsoDate(new Date()),
+        tipoTreino: tpl.tipoTreino || "",
+        workoutText: tpl.workoutText,
+        manualNotes: "",
+        includeAutoSummary: true,
+        autoRestOnComplete: true,
+        completedSetKeys: [],
+        sessionRpe: null,
+        sessionBaseMs: 0,
+        sessionStartedAtMs: null,
+        configuredRestSeconds: defaultRest,
+        restEndAtMs: null,
+        restRemainingSeconds: defaultRest,
+        restStatus: "idle",
+        hrSummary: { ...INITIAL_HR_SUMMARY, recentSamples: [] },
+      };
+
+      elapsedSecondsRef.current = 0;
+      hrSummaryRef.current = { ...INITIAL_HR_SUMMARY, recentSamples: [] };
+      timerSnapshotRef.current = {
+        sessionBaseMs: 0,
+        sessionStartedAtMs: null,
+        configuredRestSeconds: defaultRest,
+        restEndAtMs: null,
+        restRemainingSeconds: defaultRest,
+        restStatus: "idle",
+      };
+      parserStateRef.current = {
+        selectedAlunoId: loadedDraft.selectedAlunoId,
+        dataTreino: loadedDraft.dataTreino,
+        tipoTreino: loadedDraft.tipoTreino,
+        workoutText: loadedDraft.workoutText,
+        manualNotes: "",
+        includeAutoSummary: true,
+        autoRestOnComplete: true,
+        completedSetKeys: [],
+        sessionRpe: null,
+      };
+      setInitialDraft(loadedDraft);
+      setRestoredBannerVisible(false);
+      setPreselectedAlunoId(loadedDraft.selectedAlunoId);
+      if (userId) {
+        saveSessionDraft(userId, loadedDraft);
+      }
+      setSessionMountKey((prev) => prev + 1);
+      window.history.replaceState({}, document.title);
+      toast({
+        title: "Modelo carregado na Sessão ao Vivo",
+        description: "O modelo original permanece inalterado — ajuste livremente durante a aula.",
+      });
+      return;
+    }
 
     if (state?.loadWorkout) {
       const workout = state.loadWorkout;

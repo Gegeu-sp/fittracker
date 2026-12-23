@@ -35,8 +35,10 @@ import {
 } from "@/components/ui/select";
 import { ModernChartTooltip } from "@/components/charts/ChartTheme";
 import { useChartTheme } from "@/hooks/useChartTheme";
+import { useTrainerProfile } from "@/hooks/useTrainerProfile";
 import { buildReportsCsv, triggerCsvDownload } from "@/lib/monthlyReportExport";
 import { formatDecimalPtBr, formatKg } from "@/lib/numberFormat";
+import { formatTrainerSignatureLine } from "@/lib/trainerProfile";
 import { toast } from "@/hooks/use-toast";
 import { computeReportsSummary } from "@/lib/dashboardMetrics";
 import { formatDateDisplay } from "@/lib/utils";
@@ -46,6 +48,8 @@ import { getAlunos } from "@/services/apiAlunos";
 const WorkoutReports = () => {
   const navigate = useNavigate();
   const { tokens: chartTokens } = useChartTheme();
+  const { profile } = useTrainerProfile();
+  const trainerSignature = useMemo(() => formatTrainerSignatureLine(profile), [profile]);
   const [selectedPeriod, setSelectedPeriod] = useState("30");
   const [selectedAluno, setSelectedAluno] = useState("all");
 
@@ -153,6 +157,11 @@ const WorkoutReports = () => {
               {formatDateDisplay(summary.endDate)})
               {selectedAlunoName ? ` • Aluno: ${selectedAlunoName}` : ""}.
             </p>
+            {trainerSignature && (
+              <p className="hidden print:block text-xs font-medium text-slate-600">
+                {trainerSignature}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2 no-print">
             <Button

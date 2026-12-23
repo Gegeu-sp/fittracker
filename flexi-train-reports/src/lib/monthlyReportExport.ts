@@ -4,6 +4,10 @@ import {
   formatKg,
   formatPercentPtBr,
 } from "@/lib/numberFormat";
+import {
+  resolveExerciseCanonical,
+  type ResolvedExerciseCatalog,
+} from "@/lib/exerciseCatalog";
 import { normalizeExerciseKey } from "@/lib/sessionLiveHelpers";
 import {
   estimate1Rm,
@@ -113,6 +117,7 @@ function getDaysInMonth(yearMonth: string): number {
 export function computeStudentMonthlyReport(
   workouts: WorkoutWithDetails[],
   yearMonth: string,
+  catalog?: ResolvedExerciseCatalog,
 ): StudentMonthlyReportData {
   const monthStart = `${yearMonth}-01`;
   const monthWorkouts = workouts
@@ -158,7 +163,12 @@ export function computeStudentMonthlyReport(
   const priorBest = new Map<string, { weightKg: number; estimated1RmKg: number }>();
   for (const workout of priorWorkouts) {
     for (const exercise of workout.exercises || []) {
-      const key = normalizeExerciseKey(exercise.nome || "");
+      const resolved = catalog
+        ? resolveExerciseCanonical(exercise.nome || "", catalog)
+        : null;
+      const key = resolved
+        ? resolved.normalizedKey
+        : normalizeExerciseKey(exercise.nome || "");
       if (!key) continue;
 
       for (const s of exercise.exercise_sets || []) {
@@ -193,7 +203,13 @@ export function computeStudentMonthlyReport(
   for (const workout of monthWorkouts) {
     const d = getDateOnly(workout.data_treino);
     for (const exercise of workout.exercises || []) {
-      const key = normalizeExerciseKey(exercise.nome || "");
+      const resolved = catalog
+        ? resolveExerciseCanonical(exercise.nome || "", catalog)
+        : null;
+      const key = resolved
+        ? resolved.normalizedKey
+        : normalizeExerciseKey(exercise.nome || "");
+      const displayName = resolved ? resolved.canonicalName : exercise.nome;
       if (!key) continue;
 
       for (const s of exercise.exercise_sets || []) {
@@ -206,7 +222,7 @@ export function computeStudentMonthlyReport(
         const existing = monthBest.get(key);
         if (!existing) {
           monthBest.set(key, {
-            exerciseName: exercise.nome,
+            exerciseName: displayName,
             date: d,
             weightKg,
             estimated1RmKg: oneRm,

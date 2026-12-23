@@ -290,8 +290,16 @@ export function formatWorkoutShareText(params: {
   dateFormatted?: string;
   workoutType?: string;
   brandHandle?: string;
+  trainerSignature?: string;
 }): string {
-  const { parsedWorkout, studentName, dateFormatted, workoutType, brandHandle } = params;
+  const {
+    parsedWorkout,
+    studentName,
+    dateFormatted,
+    workoutType,
+    brandHandle,
+    trainerSignature,
+  } = params;
   const lines: string[] = [];
 
   const titleParts = ["TREINO"];
@@ -323,8 +331,9 @@ export function formatWorkoutShareText(params: {
     `Resumo: ${formatIntegerPtBr(parsedWorkout.exercises.length)} exercício(s) • ${formatIntegerPtBr(parsedWorkout.totalSets)} séries • ${formatIntegerPtBr(parsedWorkout.totalReps)} reps • ${formatKg(parsedWorkout.totalVolume)}`,
   );
 
-  if (brandHandle?.trim()) {
-    lines.push(brandHandle.trim());
+  const signature = trainerSignature?.trim() || brandHandle?.trim();
+  if (signature) {
+    lines.push(signature);
   }
 
   return lines.join("\n");

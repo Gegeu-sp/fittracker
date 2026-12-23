@@ -14,6 +14,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import {
+  BookOpen,
   LayoutDashboard,
   Users,
   Brain,
@@ -53,6 +54,12 @@ const menuItems = [
     url: "/parser",
     icon: Brain,
     description: "Processar descrições",
+  },
+  {
+    title: "Modelos & Catálogo",
+    url: "/templates",
+    icon: BookOpen,
+    description: "Fichas e exercícios",
   },
   {
     title: "Histórico",

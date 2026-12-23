@@ -5,7 +5,10 @@ import { Brain } from "lucide-react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useExerciseCatalog } from "@/hooks/useExerciseCatalog";
+import { useTrainerProfile } from "@/hooks/useTrainerProfile";
 import { getScopedStorageKey } from "@/lib/authValidation";
+import { formatTrainerSignatureLine } from "@/lib/trainerProfile";
 import { getAlunos } from "@/services/apiAlunos";
 import { createWorkout, getWorkoutsByAluno, updateWorkout } from "@/services/apiWorkouts";
 import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
@@ -61,6 +64,12 @@ const WorkoutParser = () => {
   const location = useLocation();
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const { catalog } = useExerciseCatalog();
+  const { profile: trainerProfile } = useTrainerProfile();
+  const trainerSignatureLine = useMemo(
+    () => formatTrainerSignatureLine(trainerProfile),
+    [trainerProfile],
+  );
 
   const [workoutText, setWorkoutText] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -130,11 +139,26 @@ const WorkoutParser = () => {
   const activeTheme = getWorkoutCardTheme(cardPreferences.themeId);
   const dateFormatted = formatDateDisplay(dataTreino);
 
-  // Hidratação síncrona vinda do Histórico (edição/repetir) ou da extração por período do Aluno
+  const effectiveCardPreferences = useMemo<WorkoutCardPreferences>(() => {
+    const hasCustomQuote =
+      cardPreferences.motivationalQuote.trim() !== "" &&
+      cardPreferences.motivationalQuote.trim() !== "Foco, consistência e evolução.";
+    return {
+      ...cardPreferences,
+      brandHandle:
+        cardPreferences.brandHandle.trim() || trainerProfile.instagram.trim(),
+      motivationalQuote: hasCustomQuote
+        ? cardPreferences.motivationalQuote
+        : trainerProfile.signatureQuote.trim() || cardPreferences.motivationalQuote,
+    };
+  }, [cardPreferences, trainerProfile]);
+
+  // Hidratação síncrona vinda do Histórico (edição/repetir), da extração por período do Aluno ou de um Modelo/Ficha Ativa
   useEffect(() => {
     const state = location.state as {
       editWorkout?: EditWorkoutState;
       prefillParser?: PrefillParserState;
+      prefillTemplate?: { alunoId?: string; tipoTreino?: string; workoutText: string };
     } | null;
 
     if (state?.editWorkout) {
@@ -145,6 +169,22 @@ const WorkoutParser = () => {
       setDataTreino(workout.data_treino);
       setTipoTreino(workout.tipo_treino || "");
       setWorkoutText(serializeWorkoutToText(workout.exercises));
+      window.history.replaceState({}, document.title);
+      return;
+    }
+
+    if (state?.prefillTemplate) {
+      const tpl = state.prefillTemplate;
+      setEditingId(null);
+      setEditingObservacoes(undefined);
+      if (tpl.alunoId) setSelectedAlunoId(tpl.alunoId);
+      setDataTreino(formatLocalIsoDate(new Date()));
+      setTipoTreino(tpl.tipoTreino || "");
+      setWorkoutText(tpl.workoutText);
+      toast({
+        title: "Modelo carregado no Parser",
+        description: "Ajuste cargas ou repetições livremente — o modelo original não será alterado.",
+      });
       window.history.replaceState({}, document.title);
       return;
     }
@@ -360,7 +400,8 @@ const WorkoutParser = () => {
       studentName: selectedAluno?.nome,
       dateFormatted,
       workoutType: tipoTreino,
-      brandHandle: cardPreferences.brandHandle,
+      brandHandle: effectiveCardPreferences.brandHandle,
+      trainerSignature: trainerSignatureLine,
     });
 
     try {
@@ -419,7 +460,8 @@ const WorkoutParser = () => {
       studentName: selectedAluno?.nome,
       dateFormatted,
       workoutType: tipoTreino,
-      brandHandle: cardPreferences.brandHandle,
+      brandHandle: effectiveCardPreferences.brandHandle,
+      trainerSignature: trainerSignatureLine,
     });
     const url = buildWhatsAppShareUrl(text, selectedAluno);
     if (resolvedPhone.source === "none") {
@@ -503,7 +545,8 @@ const WorkoutParser = () => {
         studentName={selectedAluno?.nome || "ALUNO"}
         date={dateFormatted}
         workoutType={tipoTreino}
-        preferences={cardPreferences}
+        preferences={effectiveCardPreferences}
+        trainerSignatureLine={trainerSignatureLine}
         previewMode="hidden"
       />
 
@@ -534,6 +577,7 @@ const WorkoutParser = () => {
             unrecognizedLines={unrecognizedLines}
             isSaving={isSaving}
             isCopyingLast={isCopyingLast}
+            catalog={catalog}
             onSelectAluno={setSelectedAlunoId}
             onChangeDataTreino={setDataTreino}
             onChangeTipoTreino={setTipoTreino}

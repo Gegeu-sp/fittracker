@@ -165,6 +165,96 @@ export type Database = {
           },
         ]
       }
+      student_active_plans: {
+        Row: {
+          aluno_id: string
+          created_at: string
+          id: string
+          ordem: number
+          rotulo_divisao: string
+          template_id: string
+          user_id: string
+        }
+        Insert: {
+          aluno_id: string
+          created_at?: string
+          id?: string
+          ordem?: number
+          rotulo_divisao: string
+          template_id: string
+          user_id?: string
+        }
+        Update: {
+          aluno_id?: string
+          created_at?: string
+          id?: string
+          ordem?: number
+          rotulo_divisao?: string
+          template_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_active_plans_aluno_id_fkey"
+            columns: ["aluno_id"]
+            isOneToOne: false
+            referencedRelation: "alunos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_active_plans_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "workout_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workout_templates: {
+        Row: {
+          categoria: string | null
+          created_at: string
+          descricao: string | null
+          id: string
+          nome: string
+          total_exercicios: number
+          total_repeticoes: number
+          total_series: number
+          updated_at: string
+          user_id: string
+          volume_total: number
+          workout_text: string
+        }
+        Insert: {
+          categoria?: string | null
+          created_at?: string
+          descricao?: string | null
+          id?: string
+          nome: string
+          total_exercicios?: number
+          total_repeticoes?: number
+          total_series?: number
+          updated_at?: string
+          user_id?: string
+          volume_total?: number
+          workout_text: string
+        }
+        Update: {
+          categoria?: string | null
+          created_at?: string
+          descricao?: string | null
+          id?: string
+          nome?: string
+          total_exercicios?: number
+          total_repeticoes?: number
+          total_series?: number
+          updated_at?: string
+          user_id?: string
+          volume_total?: number
+          workout_text?: string
+        }
+        Relationships: []
+      }
       workouts: {
         Row: {
           aluno_id: string

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type MutableRefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -32,7 +32,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import ExerciseAutocompleteBar from "@/components/parser/ExerciseAutocompleteBar";
 import { toast } from "@/hooks/use-toast";
+import { useExerciseCatalog } from "@/hooks/useExerciseCatalog";
 import { getAlunos } from "@/services/apiAlunos";
 import { createWorkout, getWorkoutsByAluno } from "@/services/apiWorkouts";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
@@ -113,6 +115,9 @@ const SessionParserSection = ({
   onWorkoutSaved,
 }: SessionParserSectionProps) => {
   const queryClient = useQueryClient();
+  const { catalog } = useExerciseCatalog();
+  const workoutTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [cursorPos, setCursorPos] = useState(0);
 
   const [selectedAlunoId, setSelectedAlunoId] = useState(
     () => initialState?.selectedAlunoId || initialAlunoId || "",
@@ -185,8 +190,8 @@ const SessionParserSection = ({
   });
 
   const lastExecutionMap = useMemo(
-    () => findLastExerciseExecutionMap(studentWorkouts),
-    [studentWorkouts],
+    () => findLastExerciseExecutionMap(studentWorkouts, undefined, catalog),
+    [studentWorkouts, catalog],
   );
 
   const selectedPseEntry = useMemo(() => getPseEntry(sessionRpe), [sessionRpe]);
@@ -526,13 +531,32 @@ const SessionParserSection = ({
                 </div>
               </div>
               <Textarea
+                ref={workoutTextareaRef}
                 id="session-workout-text"
                 placeholder={
                   "Exemplo:\nSupino reto\n3x12x80kg\n\nRosca direta unil.\n2x10/10x8kg"
                 }
                 className="min-h-[200px] bg-input border-border focus:border-primary resize-y"
                 value={workoutText}
-                onChange={(e) => setWorkoutText(e.target.value)}
+                onChange={(e) => {
+                  setWorkoutText(e.target.value);
+                  setCursorPos(e.target.selectionStart ?? e.target.value.length);
+                }}
+                onClick={(e) => setCursorPos(e.currentTarget.selectionStart ?? 0)}
+                onKeyUp={(e) => setCursorPos(e.currentTarget.selectionStart ?? 0)}
+              />
+              <ExerciseAutocompleteBar
+                value={workoutText}
+                cursorPosition={cursorPos}
+                catalog={catalog}
+                onSelectSuggestion={(nextText, nextCursor) => {
+                  setWorkoutText(nextText);
+                  setCursorPos(nextCursor);
+                  requestAnimationFrame(() => {
+                    workoutTextareaRef.current?.focus();
+                    workoutTextareaRef.current?.setSelectionRange(nextCursor, nextCursor);
+                  });
+                }}
               />
             </div>
 

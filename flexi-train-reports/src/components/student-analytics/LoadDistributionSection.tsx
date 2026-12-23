@@ -22,6 +22,7 @@ import {
 } from "@/lib/studentAnalytics";
 import { useChartTheme } from "@/hooks/useChartTheme";
 import { ModernChartTooltip } from "@/components/charts/ChartTheme";
+import { formatKg, formatPercentPtBr } from "@/lib/numberFormat";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -68,6 +69,32 @@ export default function LoadDistributionSection({
 
   const displayGroups: readonly MuscleGroup[] =
     activeGroups.length > 0 ? activeGroups : MUSCLE_GROUPS.slice(0, 6);
+
+  const muscleVolumeSummary = (() => {
+    const totals = new Map<MuscleGroup, { sets: number; tonnage: number }>();
+    for (const session of analytics.sessions) {
+      for (const ex of session.exercises) {
+        const prev = totals.get(ex.muscleGroup) ?? { sets: 0, tonnage: 0 };
+        totals.set(ex.muscleGroup, {
+          sets: prev.sets + ex.setsCount,
+          tonnage: prev.tonnage + ex.tonnageKg,
+        });
+      }
+    }
+    const grandTotalTonnage = Array.from(totals.values()).reduce(
+      (sum, item) => sum + item.tonnage,
+      0,
+    );
+    return Array.from(totals.entries())
+      .map(([group, stats]) => ({
+        group,
+        sets: stats.sets,
+        tonnage: Math.round(stats.tonnage),
+        percentage:
+          grandTotalTonnage > 0 ? (stats.tonnage / grandTotalTonnage) * 100 : 0,
+      }))
+      .sort((a, b) => b.tonnage - a.tonnage);
+  })();
 
   const bulletScale = Math.max(
     mrv * 1.15,
@@ -379,6 +406,55 @@ export default function LoadDistributionSection({
           </CardContent>
         </Card>
       </div>
+
+      {/* Volume Consolidado por Grupo Muscular (Catálogo + Classificação) */}
+      {muscleVolumeSummary.length > 0 && (
+        <Card className="card-fitness">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Layers className="h-5 w-5 text-primary" />
+              Volume por Grupo Muscular (Período)
+            </CardTitle>
+            <CardDescription>
+              Consolidado com base nos grupos musculares definidos no Catálogo de Exercícios e na classificação automática de apoio.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {muscleVolumeSummary.map((row) => (
+                <div
+                  key={row.group}
+                  className="rounded-xl border border-border/60 bg-background/40 p-3 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: MUSCLE_GROUP_COLORS[row.group] }}
+                      />
+                      <span className="font-semibold truncate">{row.group}</span>
+                    </div>
+                    <div className="text-xs text-muted-foreground metric-number shrink-0">
+                      <strong className="text-foreground">{row.sets}</strong> séries •{" "}
+                      <strong className="text-primary">{formatKg(row.tonnage)}</strong> (
+                      {formatPercentPtBr(row.percentage, { decimals: 0 })})
+                    </div>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${Math.min(100, Math.max(2, row.percentage))}%`,
+                        backgroundColor: MUSCLE_GROUP_COLORS[row.group],
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

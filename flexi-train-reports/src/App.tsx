@@ -21,6 +21,7 @@ import WorkoutSession from "./components/WorkoutSession";
 import WorkoutHistory from "./components/WorkoutHistory";
 import WorkoutReports from "./components/WorkoutReports";
 import Settings from "./components/Settings";
+import TemplatesAndCatalogPage from "./components/TemplatesAndCatalogPage";
 import ParserEquivalenceTester from "./components/dev/ParserEquivalenceTester";
 import NotFound from "./pages/NotFound";
 
@@ -122,6 +123,7 @@ const AppContent = () => {
                   <Route path="/students/:id" element={<StudentDetails />} />
                   <Route path="/session" element={<WorkoutSession />} />
                   <Route path="/parser" element={<WorkoutParser />} />
+                  <Route path="/templates" element={<TemplatesAndCatalogPage />} />
                   {import.meta.env.DEV && (
                     <Route path="/dev/parser-tester" element={<ParserEquivalenceTester />} />
                   )}
