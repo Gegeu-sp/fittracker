@@ -22,6 +22,9 @@ import WorkoutHistory from "./components/WorkoutHistory";
 import WorkoutReports from "./components/WorkoutReports";
 import Settings from "./components/Settings";
 import TemplatesAndCatalogPage from "./components/TemplatesAndCatalogPage";
+import SchedulePage from "./components/SchedulePage";
+import FinancePage from "./components/FinancePage";
+import PublicStudentPortalPage from "./components/PublicStudentPortalPage";
 import ParserEquivalenceTester from "./components/dev/ParserEquivalenceTester";
 import NotFound from "./pages/NotFound";
 
@@ -51,6 +54,12 @@ const AppContent = () => {
   );
 
   // Renderização Condicional - GATEKEEPER
+
+  // Estado 0: Portal Público Somente-Leitura do Aluno (/portal/:token) — SEM login e SEM esperar auth
+  const portalMatch = window.location.pathname.match(/^\/portal\/([^/]+)\/?$/);
+  if (portalMatch) {
+    return <PublicStudentPortalPage token={decodeURIComponent(portalMatch[1])} />;
+  }
 
   // Estado 1: Recuperação de Senha (/reset-password ou evento PASSWORD_RECOVERY)
   if (isPasswordRecovery || isResetRoute) {
@@ -124,6 +133,8 @@ const AppContent = () => {
                   <Route path="/session" element={<WorkoutSession />} />
                   <Route path="/parser" element={<WorkoutParser />} />
                   <Route path="/templates" element={<TemplatesAndCatalogPage />} />
+                  <Route path="/schedule" element={<SchedulePage />} />
+                  <Route path="/finance" element={<FinancePage />} />
                   {import.meta.env.DEV && (
                     <Route path="/dev/parser-tester" element={<ParserEquivalenceTester />} />
                   )}

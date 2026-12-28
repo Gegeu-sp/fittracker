@@ -165,6 +165,56 @@ export type Database = {
           },
         ]
       }
+      scheduled_sessions: {
+        Row: {
+          aluno_id: string
+          created_at: string
+          data_aula: string
+          duracao_min: number
+          foco_divisao: string | null
+          hora_inicio: string
+          id: string
+          observacoes: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          aluno_id: string
+          created_at?: string
+          data_aula: string
+          duracao_min?: number
+          foco_divisao?: string | null
+          hora_inicio: string
+          id?: string
+          observacoes?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          aluno_id?: string
+          created_at?: string
+          data_aula?: string
+          duracao_min?: number
+          foco_divisao?: string | null
+          hora_inicio?: string
+          id?: string
+          observacoes?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scheduled_sessions_aluno_id_fkey"
+            columns: ["aluno_id"]
+            isOneToOne: false
+            referencedRelation: "alunos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_active_plans: {
         Row: {
           aluno_id: string
@@ -206,6 +256,246 @@ export type Database = {
             columns: ["template_id"]
             isOneToOne: false
             referencedRelation: "workout_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_assessments: {
+        Row: {
+          abdomen_cm: number | null
+          altura_cm: number | null
+          aluno_id: string
+          braco_dir_cm: number | null
+          braco_esq_cm: number | null
+          cintura_cm: number | null
+          coxa_dir_cm: number | null
+          coxa_esq_cm: number | null
+          created_at: string
+          data_avaliacao: string
+          foto_costas_path: string | null
+          foto_frente_path: string | null
+          foto_lado_path: string | null
+          id: string
+          observacoes: string | null
+          panturrilha_dir_cm: number | null
+          panturrilha_esq_cm: number | null
+          percentual_gordura: number | null
+          peso_kg: number
+          quadril_cm: number | null
+          torax_cm: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          abdomen_cm?: number | null
+          altura_cm?: number | null
+          aluno_id: string
+          braco_dir_cm?: number | null
+          braco_esq_cm?: number | null
+          cintura_cm?: number | null
+          coxa_dir_cm?: number | null
+          coxa_esq_cm?: number | null
+          created_at?: string
+          data_avaliacao?: string
+          foto_costas_path?: string | null
+          foto_frente_path?: string | null
+          foto_lado_path?: string | null
+          id?: string
+          observacoes?: string | null
+          panturrilha_dir_cm?: number | null
+          panturrilha_esq_cm?: number | null
+          percentual_gordura?: number | null
+          peso_kg: number
+          quadril_cm?: number | null
+          torax_cm?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          abdomen_cm?: number | null
+          altura_cm?: number | null
+          aluno_id?: string
+          braco_dir_cm?: number | null
+          braco_esq_cm?: number | null
+          cintura_cm?: number | null
+          coxa_dir_cm?: number | null
+          coxa_esq_cm?: number | null
+          created_at?: string
+          data_avaliacao?: string
+          foto_costas_path?: string | null
+          foto_frente_path?: string | null
+          foto_lado_path?: string | null
+          id?: string
+          observacoes?: string | null
+          panturrilha_dir_cm?: number | null
+          panturrilha_esq_cm?: number | null
+          percentual_gordura?: number | null
+          peso_kg?: number
+          quadril_cm?: number | null
+          torax_cm?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_assessments_aluno_id_fkey"
+            columns: ["aluno_id"]
+            isOneToOne: false
+            referencedRelation: "alunos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_payments: {
+        Row: {
+          aluno_id: string
+          competencia: string
+          created_at: string
+          data_pagamento: string | null
+          data_vencimento: string
+          descricao: string
+          forma_pagamento: string | null
+          id: string
+          observacoes: string | null
+          plan_id: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          valor_centavos: number
+        }
+        Insert: {
+          aluno_id: string
+          competencia: string
+          created_at?: string
+          data_pagamento?: string | null
+          data_vencimento: string
+          descricao: string
+          forma_pagamento?: string | null
+          id?: string
+          observacoes?: string | null
+          plan_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          valor_centavos: number
+        }
+        Update: {
+          aluno_id?: string
+          competencia?: string
+          created_at?: string
+          data_pagamento?: string | null
+          data_vencimento?: string
+          descricao?: string
+          forma_pagamento?: string | null
+          id?: string
+          observacoes?: string | null
+          plan_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          valor_centavos?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_payments_aluno_id_fkey"
+            columns: ["aluno_id"]
+            isOneToOne: false
+            referencedRelation: "alunos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_payments_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "student_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_plans: {
+        Row: {
+          aluno_id: string
+          created_at: string
+          dia_vencimento: number
+          id: string
+          nome_plano: string
+          periodicidade: string
+          status: string
+          updated_at: string
+          user_id: string
+          valor_centavos: number
+        }
+        Insert: {
+          aluno_id: string
+          created_at?: string
+          dia_vencimento: number
+          id?: string
+          nome_plano: string
+          periodicidade?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+          valor_centavos: number
+        }
+        Update: {
+          aluno_id?: string
+          created_at?: string
+          dia_vencimento?: number
+          id?: string
+          nome_plano?: string
+          periodicidade?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+          valor_centavos?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_plans_aluno_id_fkey"
+            columns: ["aluno_id"]
+            isOneToOne: true
+            referencedRelation: "alunos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_share_links: {
+        Row: {
+          aluno_id: string
+          created_at: string
+          id: string
+          is_active: boolean
+          show_assessment_summary: boolean
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          aluno_id: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          show_assessment_summary?: boolean
+          token: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          aluno_id?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          show_assessment_summary?: boolean
+          token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_share_links_aluno_id_fkey"
+            columns: ["aluno_id"]
+            isOneToOne: true
+            referencedRelation: "alunos"
             referencedColumns: ["id"]
           },
         ]
@@ -313,7 +603,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_public_student_portal: {
+        Args: { p_token: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

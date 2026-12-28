@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/sidebar";
 import {
   BookOpen,
+  CalendarDays,
   LayoutDashboard,
   Users,
   Brain,
@@ -26,6 +27,7 @@ import {
   Timer,
   User,
   ShieldAlert,
+  Wallet,
 } from "lucide-react";
 import { useMetrics } from "@/hooks/useMetrics";
 import { useAuth } from "@/hooks/useAuth";
@@ -60,6 +62,18 @@ const menuItems = [
     url: "/templates",
     icon: BookOpen,
     description: "Fichas e exercícios",
+  },
+  {
+    title: "Agenda",
+    url: "/schedule",
+    icon: CalendarDays,
+    description: "Aulas e presença",
+  },
+  {
+    title: "Financeiro",
+    url: "/finance",
+    icon: Wallet,
+    description: "Planos e mensalidades",
   },
   {
     title: "Histórico",

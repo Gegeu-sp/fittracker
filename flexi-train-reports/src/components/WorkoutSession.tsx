@@ -48,6 +48,7 @@ const WorkoutSession = () => {
   const [resetSignal, setResetSignal] = useState(0);
   const [autoRestSignal, setAutoRestSignal] = useState(0);
   const [preselectedAlunoId, setPreselectedAlunoId] = useState<string>("");
+  const [prefillFocus, setPrefillFocus] = useState<string>("");
 
   const elapsedSecondsRef = useRef<number>(0);
   const hrSummaryRef = useRef<HeartRateSessionSummary>(
@@ -135,6 +136,7 @@ const WorkoutSession = () => {
   useEffect(() => {
     const state = location.state as {
       preselectedAlunoId?: string;
+      prefillFocus?: string;
       loadWorkout?: WorkoutWithDetails;
       prefillTemplate?: { alunoId?: string; tipoTreino?: string; workoutText: string };
     } | null;
@@ -256,8 +258,13 @@ const WorkoutSession = () => {
       return;
     }
 
-    if (state?.preselectedAlunoId) {
-      setPreselectedAlunoId(state.preselectedAlunoId);
+    if (state?.preselectedAlunoId || state?.prefillFocus) {
+      if (state.preselectedAlunoId) {
+        setPreselectedAlunoId(state.preselectedAlunoId);
+      }
+      if (state.prefillFocus) {
+        setPrefillFocus(state.prefillFocus);
+      }
       window.history.replaceState({}, document.title);
     }
   }, [location.state, userId]);
@@ -330,6 +337,7 @@ const WorkoutSession = () => {
     };
     setInitialDraft(null);
     setPreselectedAlunoId("");
+    setPrefillFocus("");
     setSessionMountKey((prev) => prev + 1);
   }, [userId]);
 
@@ -396,6 +404,7 @@ const WorkoutSession = () => {
           elapsedSecondsRef={elapsedSecondsRef}
           hrSummaryRef={hrSummaryRef}
           initialAlunoId={preselectedAlunoId}
+          initialTipoTreino={prefillFocus}
           initialState={activeInitialDraft}
           onStateChange={handleParserStateChange}
           onTriggerAutoRest={() => setAutoRestSignal((prev) => prev + 1)}

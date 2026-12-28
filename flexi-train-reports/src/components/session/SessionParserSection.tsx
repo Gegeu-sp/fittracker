@@ -75,6 +75,7 @@ interface SessionParserSectionProps {
   elapsedSecondsRef: MutableRefObject<number>;
   hrSummaryRef: MutableRefObject<HeartRateSessionSummary>;
   initialAlunoId?: string;
+  initialTipoTreino?: string;
   initialState?: Partial<SessionParserFormState> | null;
   onStateChange?: (state: SessionParserFormState) => void;
   onTriggerAutoRest?: () => void;
@@ -109,6 +110,7 @@ const SessionParserSection = ({
   elapsedSecondsRef,
   hrSummaryRef,
   initialAlunoId,
+  initialTipoTreino,
   initialState,
   onStateChange,
   onTriggerAutoRest,
@@ -152,6 +154,12 @@ const SessionParserSection = ({
       setSelectedAlunoId(initialAlunoId);
     }
   }, [initialAlunoId]);
+
+  useEffect(() => {
+    if (initialTipoTreino) {
+      setTipoTreino(initialTipoTreino);
+    }
+  }, [initialTipoTreino]);
 
   useEffect(() => {
     onStateChange?.({

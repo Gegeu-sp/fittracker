@@ -47,6 +47,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ModernChartTooltip } from "@/components/charts/ChartTheme";
+import TodayScheduleCard from "@/components/schedule/TodayScheduleCard";
 import { useAuth } from "@/hooks/useAuth";
 import { useChartTheme } from "@/hooks/useChartTheme";
 import { useMetrics } from "@/hooks/useMetrics";
@@ -194,6 +195,9 @@ const Dashboard = () => {
             </Button>
           </div>
         </div>
+
+        {/* Quem Treina Hoje (Agenda) */}
+        <TodayScheduleCard />
 
         {/* 4 KPIs Operacionais */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

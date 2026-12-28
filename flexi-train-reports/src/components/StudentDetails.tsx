@@ -13,6 +13,7 @@ import {
   Mail,
   MessageCircle,
   Phone,
+  Ruler,
   Timer,
   TrendingUp,
 } from "lucide-react";
@@ -27,6 +28,9 @@ import { getWorkoutsByAluno, type WorkoutWithDetails } from "@/services/apiWorko
 import StudentMonthlyReport from "@/components/StudentMonthlyReport";
 import StudentForm from "@/components/StudentForm";
 import StudentActivePlanCard from "@/components/templates/StudentActivePlanCard";
+import StudentAssessmentsTab from "@/components/assessments/StudentAssessmentsTab";
+import StudentPlanCard from "@/components/finance/StudentPlanCard";
+import StudentPortalCard from "@/components/portal/StudentPortalCard";
 import { useExerciseCatalog } from "@/hooks/useExerciseCatalog";
 import type { Aluno } from "@/types/aluno";
 import { safeAvatarSrc, formatDateDisplay } from "@/lib/utils";
@@ -254,6 +258,12 @@ const StudentDetails = () => {
         {/* Ficha Ativa (Rotação A/B/C) */}
         <StudentActivePlanCard studentId={student.id} workouts={workouts || []} />
 
+        {/* Gestão Comercial & Portal Público */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <StudentPlanCard studentId={student.id} studentName={student.nome} />
+          <StudentPortalCard student={student as Aluno} />
+        </div>
+
         {/* Analytics Control Bar */}
         <AnalyticsControlBar
           config={config}
@@ -267,7 +277,7 @@ const StudentDetails = () => {
 
         {/* Deep Analytics & Extraction Tabs */}
         <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 h-auto gap-1 p-1">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 h-auto gap-1 p-1">
             <TabsTrigger value="overview" className="gap-1.5 py-2 text-xs sm:text-sm">
               <BarChart3 className="h-4 w-4 shrink-0" />
               <span>Visão Geral &amp; Carga</span>
@@ -275,6 +285,10 @@ const StudentDetails = () => {
             <TabsTrigger value="strength" className="gap-1.5 py-2 text-xs sm:text-sm">
               <TrendingUp className="h-4 w-4 shrink-0" />
               <span>Força (1RM) &amp; Prilepin</span>
+            </TabsTrigger>
+            <TabsTrigger value="assessments" className="gap-1.5 py-2 text-xs sm:text-sm">
+              <Ruler className="h-4 w-4 shrink-0" />
+              <span>Avaliação Física</span>
             </TabsTrigger>
             <TabsTrigger value="parser" className="gap-1.5 py-2 text-xs sm:text-sm">
               <FileCode2 className="h-4 w-4 shrink-0" />
@@ -301,6 +315,10 @@ const StudentDetails = () => {
               config={config}
               onConfigChange={setConfig}
             />
+          </TabsContent>
+
+          <TabsContent value="assessments" className="space-y-6 mt-0">
+            <StudentAssessmentsTab studentId={student.id} studentName={student.nome} />
           </TabsContent>
 
           <TabsContent value="parser" className="space-y-6 mt-0">
