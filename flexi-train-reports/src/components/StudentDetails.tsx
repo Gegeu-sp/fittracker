@@ -31,6 +31,7 @@ import StudentActivePlanCard from "@/components/templates/StudentActivePlanCard"
 import StudentAssessmentsTab from "@/components/assessments/StudentAssessmentsTab";
 import StudentPlanCard from "@/components/finance/StudentPlanCard";
 import StudentPortalCard from "@/components/portal/StudentPortalCard";
+import StudentAccessCard from "@/components/student-app/StudentAccessCard";
 import { useExerciseCatalog } from "@/hooks/useExerciseCatalog";
 import type { Aluno } from "@/types/aluno";
 import { safeAvatarSrc, formatDateDisplay } from "@/lib/utils";
@@ -258,9 +259,10 @@ const StudentDetails = () => {
         {/* Ficha Ativa (Rotação A/B/C) */}
         <StudentActivePlanCard studentId={student.id} workouts={workouts || []} />
 
-        {/* Gestão Comercial & Portal Público */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Gestão Comercial, Acesso do Aluno & Portal Público */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <StudentPlanCard studentId={student.id} studentName={student.nome} />
+          <StudentAccessCard student={student as Aluno} />
           <StudentPortalCard student={student as Aluno} />
         </div>
 

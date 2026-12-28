@@ -7,6 +7,7 @@ import {
   Copy,
   Gauge,
   History,
+  Hourglass,
   Loader2,
   Minus,
   Plus,
@@ -35,6 +36,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import ExerciseAutocompleteBar from "@/components/parser/ExerciseAutocompleteBar";
 import { toast } from "@/hooks/use-toast";
 import { useExerciseCatalog } from "@/hooks/useExerciseCatalog";
+import { useSessionTimerActions } from "@/hooks/useSessionTimerContext";
 import { getAlunos } from "@/services/apiAlunos";
 import { createWorkout, getWorkoutsByAluno } from "@/services/apiWorkouts";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
@@ -118,6 +120,8 @@ const SessionParserSection = ({
 }: SessionParserSectionProps) => {
   const queryClient = useQueryClient();
   const { catalog } = useExerciseCatalog();
+  const { triggerAutoRest } = useSessionTimerActions();
+  const fireQuickRest = onTriggerAutoRest ?? triggerAutoRest;
   const workoutTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [cursorPos, setCursorPos] = useState(0);
 
@@ -264,7 +268,7 @@ const SessionParserSection = ({
     });
 
     if (checked && autoRestOnComplete) {
-      onTriggerAutoRest?.();
+      fireQuickRest();
     }
   };
 
@@ -436,9 +440,22 @@ const SessionParserSection = ({
         {/* Coluna de entrada da sessão e Parser integrado */}
         <Card className="card-fitness">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Brain className="h-5 w-5 text-primary" />
-              Parser Inteligente de Treinos (Sessão)
+            <CardTitle className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-2">
+                <Brain className="h-5 w-5 text-primary" />
+                Parser Inteligente de Treinos (Sessão)
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={fireQuickRest}
+                className="h-7 px-2.5 text-xs border-primary/35 text-primary hover:bg-primary/10 shrink-0"
+                title="Iniciar ou reiniciar descanso agora"
+              >
+                <Hourglass className="h-3.5 w-3.5 mr-1" />
+                Descanso
+              </Button>
             </CardTitle>
           </CardHeader>
 
@@ -699,11 +716,24 @@ const SessionParserSection = ({
                 />
                 Quantificação &amp; Checklist
               </span>
-              {checklistStats.total > 0 && (
-                <Badge variant="outline" className="tabular-nums text-xs">
-                  {checklistStats.done}/{checklistStats.total} bloco(s) concluído(s)
-                </Badge>
-              )}
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={fireQuickRest}
+                  className="h-7 px-2.5 text-xs border-primary/35 text-primary hover:bg-primary/10 shrink-0"
+                  title="Iniciar ou reiniciar descanso agora"
+                >
+                  <Hourglass className="h-3.5 w-3.5 mr-1" />
+                  Descanso
+                </Button>
+                {checklistStats.total > 0 && (
+                  <Badge variant="outline" className="tabular-nums text-xs">
+                    {checklistStats.done}/{checklistStats.total} bloco(s) concluído(s)
+                  </Badge>
+                )}
+              </div>
             </CardTitle>
 
             {hasParsedExercises && (

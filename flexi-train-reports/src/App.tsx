@@ -25,6 +25,7 @@ import TemplatesAndCatalogPage from "./components/TemplatesAndCatalogPage";
 import SchedulePage from "./components/SchedulePage";
 import FinancePage from "./components/FinancePage";
 import PublicStudentPortalPage from "./components/PublicStudentPortalPage";
+import StudentAppShell from "./components/student-app/StudentAppShell";
 import ParserEquivalenceTester from "./components/dev/ParserEquivalenceTester";
 import NotFound from "./pages/NotFound";
 
@@ -44,6 +45,10 @@ const AppContent = () => {
   const {
     session,
     loading,
+    roleLoading,
+    accountRole,
+    isAccountActive,
+    signOut,
     isPasswordRecovery,
     clearPasswordRecovery,
   } = useAuth();
@@ -90,7 +95,7 @@ const AppContent = () => {
   }
 
   // Estado 2: Carregando (Bloqueio Total)
-  if (loading) {
+  if (loading || (session && roleLoading)) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-subtle-gradient text-foreground">
         <div className="flex flex-col items-center gap-4">
@@ -110,6 +115,36 @@ const AppContent = () => {
         initialMode={authViewMode}
         initialBannerError={authBannerError}
       />
+    );
+  }
+
+  // Estado 3.5: Isolamento estrito para contas de aluno
+  if (accountRole === "student") {
+    if (!isAccountActive) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-subtle-gradient p-6">
+          <div className="max-w-md w-full rounded-2xl border border-border bg-card p-6 text-center space-y-4 shadow-card">
+            <h1 className="text-xl font-bold text-foreground">Acesso desativado</h1>
+            <p className="text-sm text-muted-foreground">
+              Seu acesso ao aplicativo foi temporariamente bloqueado. Entre em contato com seu personal trainer para reativá-lo.
+            </p>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="inline-flex items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
+            >
+              Sair da conta
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <>
+        <ConnectionStatus />
+        <StudentAppShell />
+      </>
     );
   }
 

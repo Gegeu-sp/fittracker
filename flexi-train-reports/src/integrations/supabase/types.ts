@@ -215,6 +215,47 @@ export type Database = {
           },
         ]
       }
+      student_accounts: {
+        Row: {
+          aluno_id: string
+          auth_user_id: string
+          created_at: string
+          email: string
+          id: string
+          is_active: boolean
+          trainer_user_id: string
+          updated_at: string
+        }
+        Insert: {
+          aluno_id: string
+          auth_user_id: string
+          created_at?: string
+          email: string
+          id?: string
+          is_active?: boolean
+          trainer_user_id: string
+          updated_at?: string
+        }
+        Update: {
+          aluno_id?: string
+          auth_user_id?: string
+          created_at?: string
+          email?: string
+          id?: string
+          is_active?: boolean
+          trainer_user_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_accounts_aluno_id_fkey"
+            columns: ["aluno_id"]
+            isOneToOne: true
+            referencedRelation: "alunos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_active_plans: {
         Row: {
           aluno_id: string
@@ -603,8 +644,26 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_my_account_role: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_public_student_portal: {
         Args: { p_token: string }
+        Returns: Json
+      }
+      get_student_today_workspace: {
+        Args: { p_today_date?: string }
+        Returns: Json
+      }
+      submit_student_workout_checkin: {
+        Args: {
+          p_data_treino: string
+          p_exercises: Json
+          p_observacoes: string | null
+          p_pse: number | null
+          p_tipo_treino: string | null
+        }
         Returns: Json
       }
     }

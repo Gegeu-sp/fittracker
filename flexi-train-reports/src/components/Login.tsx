@@ -197,7 +197,7 @@ const Login = ({
     }
     return {
       title: "FitTracker Pro",
-      description: "Entre com suas credenciais de personal trainer",
+      description: "Entre com seu e-mail e senha de personal trainer ou aluno",
     };
   }, [mode]);
 

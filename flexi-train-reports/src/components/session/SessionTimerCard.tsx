@@ -1,4 +1,4 @@
-import { useEffect, useState, type MutableRefObject } from "react";
+import { useEffect, useState } from "react";
 import {
   Bell,
   BellOff,
@@ -19,68 +19,33 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/hooks/use-toast";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
-import { useSessionTimers, type SessionTimerSnapshot } from "@/hooks/useSessionTimers";
+import { useSessionTimerState } from "@/hooks/useSessionTimerContext";
 import { parseRestDurationInput, REST_PRESETS_SECONDS } from "@/lib/sessionTimers";
 
 interface SessionTimerCardProps {
-  elapsedSecondsRef: MutableRefObject<number>;
-  timerSnapshotRef: MutableRefObject<SessionTimerSnapshot>;
-  initialSnapshot?: Partial<SessionTimerSnapshot> | null;
-  onSnapshotChange?: (snapshot: SessionTimerSnapshot) => void;
-  autoRestSignal?: number;
+  initialConfiguredRestSeconds?: number;
   resetSignal?: number;
 }
 
 const SessionTimerCard = ({
-  elapsedSecondsRef,
-  timerSnapshotRef,
-  initialSnapshot,
-  onSnapshotChange,
-  autoRestSignal = 0,
+  initialConfiguredRestSeconds = 60,
   resetSignal = 0,
 }: SessionTimerCardProps) => {
-  const { session, rest, getTimerSnapshot } = useSessionTimers(60, initialSnapshot);
+  const { session, rest } = useSessionTimerState();
   const [restInputValue, setRestInputValue] = useState(() =>
-    String(initialSnapshot?.configuredRestSeconds ?? 60),
+    String(initialConfiguredRestSeconds),
   );
   const [wakeLockEnabled, setWakeLockEnabled] = useState(false);
   const wakeLock = useScreenWakeLock(wakeLockEnabled);
 
   useEffect(() => {
-    elapsedSecondsRef.current = session.elapsedSeconds;
-  }, [session.elapsedSeconds, elapsedSecondsRef]);
-
-  useEffect(() => {
-    const snapshot = getTimerSnapshot();
-    timerSnapshotRef.current = snapshot;
-    onSnapshotChange?.(snapshot);
-  }, [
-    session.isRunning,
-    session.elapsedSeconds,
-    rest.configuredSeconds,
-    rest.remainingSeconds,
-    rest.status,
-    getTimerSnapshot,
-    timerSnapshotRef,
-    onSnapshotChange,
-  ]);
-
-  useEffect(() => {
     if (resetSignal > 0) {
       session.reset();
       rest.reset();
-      elapsedSecondsRef.current = 0;
       setRestInputValue(String(rest.configuredSeconds));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetSignal]);
-
-  useEffect(() => {
-    if (autoRestSignal > 0) {
-      rest.start(rest.configuredSeconds);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoRestSignal]);
 
   const progressPercentage =
     rest.configuredSeconds > 0

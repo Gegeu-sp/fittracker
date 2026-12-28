@@ -45,6 +45,7 @@ import {
 } from "@/lib/historyFiltering";
 import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
 import { parseSessionTelemetry } from "@/lib/studentAnalytics";
+import { isStudentCheckinWorkout } from "@/lib/studentCheckin";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
 import { formatDateDisplay } from "@/lib/utils";
 import { formatKg } from "@/lib/numberFormat";
@@ -400,6 +401,14 @@ const WorkoutHistory = () => {
                               <p className="text-sm text-muted-foreground">
                                 {workout.tipo_treino || "Treino sem categoria"}
                               </p>
+                              {isStudentCheckinWorkout(workout.observacoes) && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[11px] border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                                >
+                                  Check-in do Aluno
+                                </Badge>
+                              )}
                               {telemetry.hasRpe && telemetry.rpe !== null && (
                                 <Badge
                                   variant="outline"

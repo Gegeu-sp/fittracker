@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Copy, Dumbbell, Eye, Search } from "lucide-react";
 import type { NormalizedSession } from "@/lib/studentAnalytics";
+import { isStudentCheckinWorkout } from "@/lib/studentCheckin";
 import { formatDateDisplay } from "@/lib/utils";
 import { formatDecimalPtBr, formatKg } from "@/lib/numberFormat";
 import type { WorkoutWithDetails } from "@/services/apiWorkouts";
@@ -176,9 +177,19 @@ export default function SessionHistorySection({
                       {formatDateDisplay(session.date)}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="font-normal">
-                        {session.tipoTreino || "Geral"}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="outline" className="font-normal">
+                          {session.tipoTreino || "Geral"}
+                        </Badge>
+                        {isStudentCheckinWorkout(session.observacoes) && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                          >
+                            Check-in do Aluno
+                          </Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground max-w-[240px] truncate">
                       {session.exercisesCount} mov. (

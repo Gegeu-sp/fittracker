@@ -1,8 +1,10 @@
-import { useEffect, useMemo, type MutableRefObject } from "react";
+import { useEffect, useMemo, useState, type MutableRefObject } from "react";
 import {
   Bluetooth,
   BluetoothConnected,
   BluetoothOff,
+  ChevronDown,
+  ChevronUp,
   HeartPulse,
   RefreshCw,
   RotateCcw,
@@ -114,11 +116,14 @@ const HeartRateBluetoothCard = ({
         : "border-muted-foreground/30 text-muted-foreground";
 
   const recentSamples = summary.recentSamples ?? [];
+  const [mobileExpanded, setMobileExpanded] = useState(false);
+  const isCompactEligible = status === "disconnected" || status === "unsupported";
+  const hideBodyOnMobile = isCompactEligible && !mobileExpanded;
 
   return (
     <Card className="card-fitness flex flex-col justify-between">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center justify-between gap-2 text-lg">
+      <CardHeader className={hideBodyOnMobile ? "py-3 lg:pb-3 lg:pt-6" : "pb-3"}>
+        <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base lg:text-lg">
           <span className="flex items-center gap-2">
             <HeartPulse
               className={`h-5 w-5 ${
@@ -127,13 +132,40 @@ const HeartRateBluetoothCard = ({
             />
             Monitor Cardíaco (Bluetooth)
           </span>
-          <Badge variant="outline" className={statusBadgeClass}>
-            {statusLabel}
-          </Badge>
+          <div className="flex items-center gap-1.5">
+            <Badge variant="outline" className={statusBadgeClass}>
+              {statusLabel}
+            </Badge>
+            {isCompactEligible && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setMobileExpanded((prev) => !prev)}
+                className="lg:hidden h-7 px-2 text-xs text-primary"
+              >
+                {mobileExpanded ? (
+                  <>
+                    Recolher
+                    <ChevronUp className="ml-1 h-3.5 w-3.5" />
+                  </>
+                ) : (
+                  <>
+                    {status === "unsupported" ? "Info" : "Conectar"}
+                    <ChevronDown className="ml-1 h-3.5 w-3.5" />
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="space-y-4 flex-1 flex flex-col justify-between">
+      <CardContent
+        className={`space-y-4 flex-1 flex-col justify-between ${
+          hideBodyOnMobile ? "hidden lg:flex" : "flex"
+        }`}
+      >
         {status === "unsupported" ? (
           <Alert className="border-amber-500/30 bg-amber-500/10">
             <BluetoothOff className="h-4 w-4 text-amber-500" />

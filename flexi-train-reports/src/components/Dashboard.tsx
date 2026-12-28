@@ -52,6 +52,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useChartTheme } from "@/hooks/useChartTheme";
 import { useMetrics } from "@/hooks/useMetrics";
 import { extractSessionDurationMinutes } from "@/lib/dashboardMetrics";
+import { isStudentCheckinWorkout } from "@/lib/studentCheckin";
 import { formatDateDisplay, safeAvatarSrc } from "@/lib/utils";
 import { getWorkouts } from "@/services/apiWorkouts";
 
@@ -126,6 +127,7 @@ const Dashboard = () => {
         volume: Math.round(workout.volume_total || 0),
         exercises: workout.total_exercicios || 0,
         durationMin: extractSessionDurationMinutes(workout.observacoes),
+        isStudentCheckin: isStudentCheckinWorkout(workout.observacoes),
       })),
     [workouts],
   );
@@ -671,6 +673,14 @@ const Dashboard = () => {
                         </h4>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           <span>{activity.workoutType}</span>
+                          {activity.isStudentCheckin && (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                            >
+                              Check-in do Aluno
+                            </Badge>
+                          )}
                           {activity.durationMin !== null && (
                             <span className="inline-flex items-center gap-1 text-primary metric-number">
                               <Clock className="h-3 w-3" />

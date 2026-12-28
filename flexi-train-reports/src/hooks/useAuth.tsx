@@ -17,11 +17,20 @@ import {
   getUserDisplayIdentity,
   type UserIdentity,
 } from "@/lib/authValidation";
+import {
+  getMyAccountRole,
+  type AccountRole,
+  type AccountRoleInfo,
+} from "@/services/apiStudentPortalApp";
 
 interface AuthContextValue {
   session: Session | null;
   user: User | null;
   identity: UserIdentity | null;
+  accountRole: AccountRole;
+  isAccountActive: boolean;
+  studentAccountInfo: AccountRoleInfo | null;
+  roleLoading: boolean;
   loading: boolean;
   isPasswordRecovery: boolean;
   clearPasswordRecovery: () => void;
@@ -34,8 +43,57 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [roleInfo, setRoleInfo] = useState<AccountRoleInfo | null>(null);
+  const [roleLoading, setRoleLoading] = useState(false);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const previousUserIdRef = useRef<string | null>(null);
+
+  const resolveRoleForUser = useCallback(async (nextUser: User | null) => {
+    if (!nextUser) {
+      setRoleInfo(null);
+      setRoleLoading(false);
+      return;
+    }
+
+    setRoleLoading(true);
+    try {
+      const info = await getMyAccountRole();
+      if (info) {
+        setRoleInfo(info);
+      } else {
+        const metaRole = nextUser.app_metadata?.role === "student" ? "student" : "trainer";
+        setRoleInfo({
+          role: metaRole,
+          isActive: true,
+          alunoId: typeof nextUser.app_metadata?.aluno_id === "string"
+            ? nextUser.app_metadata.aluno_id
+            : null,
+          trainerUserId: typeof nextUser.app_metadata?.trainer_user_id === "string"
+            ? nextUser.app_metadata.trainer_user_id
+            : metaRole === "trainer"
+              ? nextUser.id
+              : null,
+        });
+      }
+    } catch (err) {
+      console.error("Erro ao verificar papel da conta:", err);
+      const metaRole = nextUser.app_metadata?.role === "student" ? "student" : "trainer";
+      setRoleInfo({
+        role: metaRole,
+        isActive: true,
+        alunoId: typeof nextUser.app_metadata?.aluno_id === "string"
+          ? nextUser.app_metadata.aluno_id
+          : null,
+        trainerUserId: typeof nextUser.app_metadata?.trainer_user_id === "string"
+          ? nextUser.app_metadata.trainer_user_id
+          : metaRole === "trainer"
+            ? nextUser.id
+            : null,
+      });
+    } finally {
+      setRoleLoading(false);
+    }
+  }, []);
 
   const resetClientSessionCache = useCallback(() => {
     queryClient.clear();
@@ -54,6 +112,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (!mounted) return;
         previousUserIdRef.current = initialSession?.user?.id ?? null;
         setSession(initialSession);
+        if (initialSession?.user) {
+          await resolveRoleForUser(initialSession.user);
+        } else {
+          setRoleInfo(null);
+        }
       } catch (error) {
         console.error("Erro ao verificar sessão:", error);
       } finally {
@@ -90,13 +153,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       previousUserIdRef.current = nextUserId;
       setSession(nextSession);
       setLoading(false);
+      if (nextSession?.user && (nextUserId !== prevUserId || event === "SIGNED_IN")) {
+        void resolveRoleForUser(nextSession.user);
+      } else if (!nextSession) {
+        setRoleInfo(null);
+        setRoleLoading(false);
+      }
     });
 
     return () => {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [resetClientSessionCache]);
+  }, [resetClientSessionCache, resolveRoleForUser]);
 
   const clearPasswordRecovery = useCallback(() => {
     setIsPasswordRecovery(false);
@@ -109,18 +178,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       resetClientSessionCache();
       previousUserIdRef.current = null;
       setIsPasswordRecovery(false);
+      setRoleInfo(null);
+      setRoleLoading(false);
       setSession(null);
     }
   }, [resetClientSessionCache]);
 
   const user = session?.user ?? null;
   const identity = useMemo(() => getUserDisplayIdentity(user), [user]);
+  const accountRole: AccountRole = roleInfo?.role ?? (user?.app_metadata?.role === "student" ? "student" : "trainer");
+  const isAccountActive = roleInfo ? roleInfo.isActive : true;
 
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
       user,
       identity,
+      accountRole,
+      isAccountActive,
+      studentAccountInfo: roleInfo,
+      roleLoading,
       loading,
       isPasswordRecovery,
       clearPasswordRecovery,
@@ -130,6 +207,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       session,
       user,
       identity,
+      accountRole,
+      isAccountActive,
+      roleInfo,
+      roleLoading,
       loading,
       isPasswordRecovery,
       clearPasswordRecovery,

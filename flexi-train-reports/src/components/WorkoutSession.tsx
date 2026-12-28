@@ -20,6 +20,8 @@ import type { WorkoutWithDetails } from "@/services/apiWorkouts";
 import { toast } from "@/hooks/use-toast";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
 import SessionTimerCard from "./session/SessionTimerCard";
+import SessionTimerProvider from "./session/SessionTimerProvider";
+import SessionFloatingTimerBar from "./session/SessionFloatingTimerBar";
 import HeartRateBluetoothCard from "./session/HeartRateBluetoothCard";
 import SessionParserSection, {
   type SessionParserFormState,
@@ -46,9 +48,31 @@ const WorkoutSession = () => {
   const [restoredBannerVisible, setRestoredBannerVisible] = useState(() => Boolean(initialDraft));
   const [sessionMountKey, setSessionMountKey] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
-  const [autoRestSignal, setAutoRestSignal] = useState(0);
   const [preselectedAlunoId, setPreselectedAlunoId] = useState<string>("");
   const [prefillFocus, setPrefillFocus] = useState<string>("");
+  const timerCardWrapperRef = useRef<HTMLDivElement | null>(null);
+  const [isMainTimerVisible, setIsMainTimerVisible] = useState(true);
+
+  useEffect(() => {
+    const target = timerCardWrapperRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") {
+      setIsMainTimerVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setIsMainTimerVisible(entry.isIntersecting);
+        }
+      },
+      { threshold: 0.1 },
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [sessionMountKey]);
 
   const elapsedSecondsRef = useRef<number>(0);
   const hrSummaryRef = useRef<HeartRateSessionSummary>(
@@ -344,74 +368,80 @@ const WorkoutSession = () => {
   const activeInitialDraft = initialDraft;
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6">
-      <div className="max-w-6xl mx-auto space-y-6 animate-fade-in">
-        <div className="space-y-2">
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
-              <Timer className="h-5 w-5" />
-            </span>
-            Sessão de Treino ao Vivo
-          </h1>
-          <p className="text-sm sm:text-base text-muted-foreground">
-            Controle o tempo da aula, intervalos de descanso, frequência cardíaca e registre o
-            treino diretamente para o aluno
-          </p>
-        </div>
+    <SessionTimerProvider
+      key={`timer-provider-${sessionMountKey}`}
+      elapsedSecondsRef={elapsedSecondsRef}
+      timerSnapshotRef={timerSnapshotRef}
+      initialSnapshot={activeInitialDraft}
+      onSnapshotChange={handleTimerSnapshotChange}
+    >
+      <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6 pb-28">
+        <div className="max-w-6xl mx-auto space-y-6 animate-fade-in">
+          <div className="space-y-2">
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                <Timer className="h-5 w-5" />
+              </span>
+              Sessão de Treino ao Vivo
+            </h1>
+            <p className="text-sm sm:text-base text-muted-foreground">
+              Controle o tempo da aula, intervalos de descanso, frequência cardíaca e registre o
+              treino diretamente para o aluno
+            </p>
+          </div>
 
-        {restoredBannerVisible && (
-          <Alert className="border-primary/30 bg-primary/5 flex flex-wrap items-center justify-between gap-3">
-            <AlertDescription className="text-sm text-foreground">
-              Rascunho de sessão anterior restaurado automaticamente para continuar de onde você
-              parou.
-            </AlertDescription>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleDiscardDraft}
-              className="shrink-0"
-            >
-              <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
-              Descartar Rascunho
-            </Button>
-          </Alert>
-        )}
+          {restoredBannerVisible && (
+            <Alert className="border-primary/30 bg-primary/5 flex flex-wrap items-center justify-between gap-3">
+              <AlertDescription className="text-sm text-foreground">
+                Rascunho de sessão anterior restaurado automaticamente para continuar de onde você
+                parou.
+              </AlertDescription>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDiscardDraft}
+                className="shrink-0"
+              >
+                <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+                Descartar Rascunho
+              </Button>
+            </Alert>
+          )}
 
-        {/* Painéis ao vivo (isolados para não interferir na digitação do Parser) */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-          <SessionTimerCard
-            key={`timer-${sessionMountKey}`}
+          {/* Painéis ao vivo (isolados para não interferir na digitação do Parser) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+            <div ref={timerCardWrapperRef}>
+              <SessionTimerCard
+                initialConfiguredRestSeconds={activeInitialDraft?.configuredRestSeconds ?? 60}
+                resetSignal={resetSignal}
+              />
+            </div>
+            <HeartRateBluetoothCard
+              key={`hr-${sessionMountKey}`}
+              hrSummaryRef={hrSummaryRef}
+              initialSummary={activeInitialDraft?.hrSummary}
+              onSummaryChange={handleHrSummaryChange}
+              resetSignal={resetSignal}
+            />
+          </div>
+
+          {/* Parser Inteligente de Treinos + Quantificação + Checklist + Salvamento por Aluno */}
+          <SessionParserSection
+            key={`parser-${sessionMountKey}`}
             elapsedSecondsRef={elapsedSecondsRef}
-            timerSnapshotRef={timerSnapshotRef}
-            initialSnapshot={activeInitialDraft}
-            onSnapshotChange={handleTimerSnapshotChange}
-            autoRestSignal={autoRestSignal}
-            resetSignal={resetSignal}
-          />
-          <HeartRateBluetoothCard
-            key={`hr-${sessionMountKey}`}
             hrSummaryRef={hrSummaryRef}
-            initialSummary={activeInitialDraft?.hrSummary}
-            onSummaryChange={handleHrSummaryChange}
-            resetSignal={resetSignal}
+            initialAlunoId={preselectedAlunoId}
+            initialTipoTreino={prefillFocus}
+            initialState={activeInitialDraft}
+            onStateChange={handleParserStateChange}
+            onWorkoutSaved={handleWorkoutSaved}
           />
         </div>
 
-        {/* Parser Inteligente de Treinos + Quantificação + Checklist + Salvamento por Aluno */}
-        <SessionParserSection
-          key={`parser-${sessionMountKey}`}
-          elapsedSecondsRef={elapsedSecondsRef}
-          hrSummaryRef={hrSummaryRef}
-          initialAlunoId={preselectedAlunoId}
-          initialTipoTreino={prefillFocus}
-          initialState={activeInitialDraft}
-          onStateChange={handleParserStateChange}
-          onTriggerAutoRest={() => setAutoRestSignal((prev) => prev + 1)}
-          onWorkoutSaved={handleWorkoutSaved}
-        />
+        <SessionFloatingTimerBar visible={!isMainTimerVisible} />
       </div>
-    </div>
+    </SessionTimerProvider>
   );
 };
 
