@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  HR_RECONNECT_DELAYS_MS,
   INITIAL_HR_SUMMARY,
+  MAX_HR_RECONNECT_ATTEMPTS,
   MAX_RECENT_HR_SAMPLES,
+  clearLastBleDeviceId,
+  getReconnectDelayMs,
   isWebBluetoothSupported,
+  loadLastBleDeviceId,
+  mergeRestoredHeartRateSummary,
   parseHeartRateMeasurement,
   recordHeartRateSample,
+  saveLastBleDeviceId,
+  shouldAttemptAutoReconnect,
 } from "@/lib/heartRateBluetooth";
 
 describe("parseHeartRateMeasurement", () => {
@@ -72,5 +80,50 @@ describe("isWebBluetoothSupported", () => {
     expect(isWebBluetoothSupported({ bluetooth: { requestDevice: () => Promise.resolve() } })).toBe(
       true
     );
+  });
+});
+
+describe("auto-reconnect helpers", () => {
+  it("returns bounded exponential backoff delays", () => {
+    expect(getReconnectDelayMs(-1)).toBe(HR_RECONNECT_DELAYS_MS[0]);
+    expect(getReconnectDelayMs(0)).toBe(1000);
+    expect(getReconnectDelayMs(2)).toBe(4000);
+    expect(getReconnectDelayMs(99)).toBe(HR_RECONNECT_DELAYS_MS[MAX_HR_RECONNECT_ATTEMPTS - 1]);
+  });
+
+  it("guards auto-reconnect properly against manual disconnect and limits", () => {
+    const base = {
+      manualDisconnect: false,
+      isConnected: false,
+      isConnecting: false,
+      hasDevice: true,
+      hasStoredDeviceId: false,
+      attemptCount: 0,
+    };
+
+    expect(shouldAttemptAutoReconnect(base)).toBe(true);
+    expect(shouldAttemptAutoReconnect({ ...base, manualDisconnect: true })).toBe(false);
+    expect(shouldAttemptAutoReconnect({ ...base, isConnected: true })).toBe(false);
+    expect(shouldAttemptAutoReconnect({ ...base, isConnecting: true })).toBe(false);
+    expect(shouldAttemptAutoReconnect({ ...base, hasDevice: false, hasStoredDeviceId: true })).toBe(true);
+    expect(shouldAttemptAutoReconnect({ ...base, hasDevice: false, hasStoredDeviceId: false })).toBe(false);
+    expect(
+      shouldAttemptAutoReconnect({ ...base, attemptCount: MAX_HR_RECONNECT_ATTEMPTS }),
+    ).toBe(false);
+  });
+
+  it("preserves live summary over older draft summary", () => {
+    const live = recordHeartRateSample(INITIAL_HR_SUMMARY, 142);
+    const draft = recordHeartRateSample(recordHeartRateSample(INITIAL_HR_SUMMARY, 110), 115);
+
+    expect(mergeRestoredHeartRateSummary(live, draft)).toBe(live);
+    expect(mergeRestoredHeartRateSummary(INITIAL_HR_SUMMARY, draft).sampleCount).toBe(2);
+    expect(mergeRestoredHeartRateSummary(INITIAL_HR_SUMMARY, null)).toBe(INITIAL_HR_SUMMARY);
+  });
+
+  it("handles missing sessionStorage gracefully in non-browser environments", () => {
+    expect(() => saveLastBleDeviceId("dev-123")).not.toThrow();
+    expect(loadLastBleDeviceId()).toBeNull();
+    expect(() => clearLastBleDeviceId()).not.toThrow();
   });
 });

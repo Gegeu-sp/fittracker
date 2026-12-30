@@ -26,6 +26,7 @@ import SchedulePage from "./components/SchedulePage";
 import FinancePage from "./components/FinancePage";
 import PublicStudentPortalPage from "./components/PublicStudentPortalPage";
 import StudentAppShell from "./components/student-app/StudentAppShell";
+import BluetoothHeartRateProvider from "./components/session/BluetoothHeartRateProvider";
 import ParserEquivalenceTester from "./components/dev/ParserEquivalenceTester";
 import NotFound from "./pages/NotFound";
 
@@ -150,7 +151,7 @@ const AppContent = () => {
 
   // Estado 3: Autenticado (App Protegido)
   return (
-    <>
+    <BluetoothHeartRateProvider>
       <ConnectionStatus />
       <BrowserRouter>
         <SidebarProvider defaultOpen={true}>
@@ -184,7 +185,7 @@ const AppContent = () => {
           </div>
         </SidebarProvider>
       </BrowserRouter>
-    </>
+    </BluetoothHeartRateProvider>
   );
 };
 

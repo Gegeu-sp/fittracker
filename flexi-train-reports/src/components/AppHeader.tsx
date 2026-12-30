@@ -1,16 +1,22 @@
-import { LogOut, User } from "lucide-react";
-import { useLocation } from "react-router-dom";
+import { HeartPulse, LogOut, RefreshCw, User } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useAuth } from "@/hooks/useAuth";
+import { useBluetoothHeartRate } from "@/hooks/useBluetoothHeartRate";
 import { resolveRouteMeta } from "@/lib/themePreferences";
 
 export default function AppHeader() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { identity, signOut } = useAuth();
+  const { status: hrStatus, summary: hrSummary } = useBluetoothHeartRate();
   const routeMeta = resolveRouteMeta(location.pathname);
+  const showLiveHrPill =
+    !location.pathname.startsWith("/session") &&
+    (hrStatus === "connected" || hrStatus === "reconnecting");
 
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/75 bg-background/85 px-3 backdrop-blur-md sm:px-6">
@@ -41,6 +47,33 @@ export default function AppHeader() {
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        {showLiveHrPill && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => navigate("/session")}
+            title="Monitor cardíaco ativo — clique para voltar à Sessão ao Vivo"
+            className={`h-8 gap-1.5 rounded-full px-2.5 text-xs font-semibold tabular-nums ${
+              hrStatus === "connected"
+                ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20"
+                : "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20"
+            }`}
+          >
+            {hrStatus === "connected" ? (
+              <>
+                <HeartPulse className="h-3.5 w-3.5 animate-pulse shrink-0" />
+                <span>{hrSummary.currentBpm ?? "--"} BPM</span>
+              </>
+            ) : (
+              <>
+                <RefreshCw className="h-3 w-3 animate-spin shrink-0" />
+                <span className="hidden sm:inline">Reconectando...</span>
+              </>
+            )}
+          </Button>
+        )}
+
         {identity && (
           <div
             className="hidden lg:flex max-w-[220px] items-center gap-1.5 rounded-lg border border-border/75 bg-card/70 px-2.5 py-1 text-xs text-muted-foreground"

@@ -4,6 +4,9 @@ export const HEART_RATE_MEASUREMENT_CHAR_UUID = 0x2a37;
 export const MIN_VALID_BPM = 20;
 export const MAX_VALID_BPM = 250;
 export const MAX_RECENT_HR_SAMPLES = 60;
+export const HR_RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 12000] as const;
+export const MAX_HR_RECONNECT_ATTEMPTS = HR_RECONNECT_DELAYS_MS.length;
+export const LAST_BLE_DEVICE_STORAGE_KEY = "fittracker_last_ble_hr_device_id";
 
 export interface HeartRateSessionSummary {
   currentBpm: number | null;
@@ -60,6 +63,7 @@ export interface WebBluetoothAPI {
     filters?: Array<{ services?: Array<number | string> }>;
     optionalServices?: Array<number | string>;
   }) => Promise<WebBluetoothDevice>;
+  getDevices?: () => Promise<WebBluetoothDevice[]>;
 }
 
 export function isWebBluetoothSupported(
@@ -126,4 +130,72 @@ export function recordHeartRateSample(
     sumBpm,
     recentSamples,
   };
+}
+
+export function getReconnectDelayMs(attemptIndex: number): number {
+  const safeIndex = Math.max(0, Math.min(HR_RECONNECT_DELAYS_MS.length - 1, Math.floor(attemptIndex)));
+  return HR_RECONNECT_DELAYS_MS[safeIndex];
+}
+
+export function shouldAttemptAutoReconnect(params: {
+  manualDisconnect: boolean;
+  isConnected: boolean;
+  isConnecting: boolean;
+  hasDevice: boolean;
+  hasStoredDeviceId: boolean;
+  attemptCount: number;
+  maxAttempts?: number;
+}): boolean {
+  if (params.manualDisconnect || params.isConnected || params.isConnecting) {
+    return false;
+  }
+  const limit = params.maxAttempts ?? MAX_HR_RECONNECT_ATTEMPTS;
+  if (params.attemptCount >= limit) {
+    return false;
+  }
+  return params.hasDevice || params.hasStoredDeviceId;
+}
+
+export function mergeRestoredHeartRateSummary(
+  live: HeartRateSessionSummary,
+  draft?: HeartRateSessionSummary | null,
+): HeartRateSessionSummary {
+  if (live.sampleCount > 0) {
+    return live;
+  }
+  if (draft && draft.sampleCount > 0) {
+    return {
+      ...draft,
+      recentSamples: Array.isArray(draft.recentSamples)
+        ? draft.recentSamples.slice(-MAX_RECENT_HR_SAMPLES)
+        : [],
+    };
+  }
+  return live;
+}
+
+export function saveLastBleDeviceId(deviceId: string | null | undefined): void {
+  if (!deviceId) return;
+  try {
+    sessionStorage.setItem(LAST_BLE_DEVICE_STORAGE_KEY, deviceId);
+  } catch {
+    // sessionStorage indisponível
+  }
+}
+
+export function loadLastBleDeviceId(): string | null {
+  try {
+    const val = sessionStorage.getItem(LAST_BLE_DEVICE_STORAGE_KEY);
+    return val && val.trim().length > 0 ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearLastBleDeviceId(): void {
+  try {
+    sessionStorage.removeItem(LAST_BLE_DEVICE_STORAGE_KEY);
+  } catch {
+    // noop
+  }
 }

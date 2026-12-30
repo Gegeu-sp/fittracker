@@ -418,7 +418,6 @@ const WorkoutSession = () => {
               />
             </div>
             <HeartRateBluetoothCard
-              key={`hr-${sessionMountKey}`}
               hrSummaryRef={hrSummaryRef}
               initialSummary={activeInitialDraft?.hrSummary}
               onSummaryChange={handleHrSummaryChange}

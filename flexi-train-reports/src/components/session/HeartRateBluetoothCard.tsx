@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type MutableRefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import {
   Bluetooth,
   BluetoothConnected,
@@ -79,13 +79,22 @@ const HeartRateBluetoothCard = ({
     status,
     deviceName,
     canReconnect,
+    reconnectAttempt,
     summary,
     errorMessage,
     connect,
     reconnect,
     disconnect,
     resetSummary,
-  } = useBluetoothHeartRate(initialSummary);
+    hydrateSummaryIfEmpty,
+  } = useBluetoothHeartRate();
+
+  const hydratedRef = useRef(false);
+  useEffect(() => {
+    if (hydratedRef.current) return;
+    hydratedRef.current = true;
+    hydrateSummaryIfEmpty(initialSummary);
+  }, [hydrateSummaryIfEmpty, initialSummary]);
 
   useEffect(() => {
     hrSummaryRef.current = summary;
@@ -102,16 +111,18 @@ const HeartRateBluetoothCard = ({
   const statusLabel =
     status === "connected"
       ? "Conectado"
-      : status === "connecting"
-        ? "Conectando..."
-        : status === "unsupported"
-          ? "Indisponível"
-          : "Desconectado";
+      : status === "reconnecting"
+        ? `Reconectando${reconnectAttempt > 0 ? ` (${reconnectAttempt})` : "..."}`
+        : status === "connecting"
+          ? "Conectando..."
+          : status === "unsupported"
+            ? "Indisponível"
+            : "Desconectado";
 
   const statusBadgeClass =
     status === "connected"
       ? "border-green-500/40 text-green-500"
-      : status === "connecting"
+      : status === "connecting" || status === "reconnecting"
         ? "border-amber-500/40 text-amber-500"
         : "border-muted-foreground/30 text-muted-foreground";
 
@@ -221,7 +232,7 @@ const HeartRateBluetoothCard = ({
             )}
 
             <div className="flex flex-wrap gap-2 pt-1">
-              {status === "connected" ? (
+              {status === "connected" || status === "reconnecting" ? (
                 <Button
                   type="button"
                   variant="destructive"
@@ -229,7 +240,7 @@ const HeartRateBluetoothCard = ({
                   className="flex-1 min-w-[160px]"
                 >
                   <BluetoothConnected className="h-4 w-4 mr-2" />
-                  Desconectar Sensor
+                  {status === "reconnecting" ? "Cancelar Reconexão" : "Desconectar Sensor"}
                 </Button>
               ) : canReconnect ? (
                 <>
