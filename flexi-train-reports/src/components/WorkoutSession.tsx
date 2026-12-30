@@ -375,7 +375,7 @@ const WorkoutSession = () => {
       initialSnapshot={activeInitialDraft}
       onSnapshotChange={handleTimerSnapshotChange}
     >
-      <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6 pb-28">
+      <div className="min-h-[calc(100vh-3.5rem)] bg-subtle-gradient p-4 sm:p-6 pb-44 md:pb-28">
         <div className="max-w-6xl mx-auto space-y-6 animate-fade-in">
           <div className="space-y-2">
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-3">

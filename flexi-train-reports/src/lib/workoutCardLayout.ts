@@ -63,10 +63,10 @@ export function computeWorkoutCardLayout(
         allowVerticalGrowth: true,
         titleFontSize,
         columns: {
-          setsWidth: 82,
-          repsWidth: 86,
-          volumeWidth: 112,
-          gap: 12,
+          setsWidth: 74,
+          repsWidth: 82,
+          volumeWidth: 126,
+          gap: 10,
         },
         spacing: {
           contentPadding: "72px 32px 56px",
@@ -95,10 +95,10 @@ export function computeWorkoutCardLayout(
         allowVerticalGrowth: true,
         titleFontSize,
         columns: {
-          setsWidth: 74,
-          repsWidth: 78,
-          volumeWidth: 104,
-          gap: 10,
+          setsWidth: 68,
+          repsWidth: 76,
+          volumeWidth: 122,
+          gap: 8,
         },
         spacing: {
           contentPadding: "72px 28px 56px",
@@ -127,9 +127,9 @@ export function computeWorkoutCardLayout(
         allowVerticalGrowth: true,
         titleFontSize,
         columns: {
-          setsWidth: 66,
+          setsWidth: 62,
           repsWidth: 72,
-          volumeWidth: 96,
+          volumeWidth: 118,
           gap: 8,
         },
         spacing: {
@@ -159,9 +159,9 @@ export function computeWorkoutCardLayout(
         allowVerticalGrowth: true,
         titleFontSize,
         columns: {
-          setsWidth: 66,
+          setsWidth: 62,
           repsWidth: 72,
-          volumeWidth: 96,
+          volumeWidth: 118,
           gap: 8,
         },
         spacing: {

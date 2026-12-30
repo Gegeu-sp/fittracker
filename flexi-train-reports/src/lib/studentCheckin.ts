@@ -62,6 +62,37 @@ export interface EditableCheckinExercise {
   sets: EditableCheckinSet[];
   lastReferenceSummary?: string | null;
   lastReferenceDate?: string | null;
+  isExtra?: boolean;
+}
+
+export function createExtraCheckinExercise(input: {
+  name: string;
+  series: number;
+  repeticoes: string;
+  peso: number;
+}): EditableCheckinExercise {
+  const cleanName = input.name.trim();
+  const safeSeries = Math.max(1, Math.round(Number.isFinite(input.series) ? input.series : 1));
+  const safeReps = input.repeticoes.trim() || "10";
+  const safeWeight = Math.max(0, Number.isFinite(input.peso) ? input.peso : 0);
+  const id = `extra-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+  return {
+    id,
+    name: cleanName,
+    isExtra: true,
+    lastReferenceSummary: null,
+    lastReferenceDate: null,
+    sets: [
+      {
+        id: `${id}-set-0`,
+        series: safeSeries,
+        repeticoes: safeReps,
+        peso: safeWeight,
+        completed: false,
+      },
+    ],
+  };
 }
 
 export interface CheckinTotals {

@@ -1,18 +1,26 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Brain } from "lucide-react";
+import { Brain, RotateCcw } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useExerciseCatalog } from "@/hooks/useExerciseCatalog";
 import { useTrainerProfile } from "@/hooks/useTrainerProfile";
 import { getScopedStorageKey } from "@/lib/authValidation";
+import {
+  clearParserDraft,
+  hasMeaningfulParserDraft,
+  loadParserDraft,
+  saveParserDraft,
+} from "@/lib/parserDraft";
 import { formatTrainerSignatureLine } from "@/lib/trainerProfile";
 import { getAlunos } from "@/services/apiAlunos";
 import { createWorkout, getWorkoutsByAluno, updateWorkout } from "@/services/apiWorkouts";
 import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
-import { sendWorkoutImage } from "@/services/apiWhatsapp";
+import { isWhatsappConfigured, sendWorkoutImage } from "@/services/apiWhatsapp";
 import { buildWhatsAppShareUrl, resolveStudentPhone } from "@/lib/whatsappShare";
 import { formatDateDisplay } from "@/lib/utils";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
@@ -39,6 +47,7 @@ import WorkoutCardPreview from "./parser/WorkoutCardPreview";
 import WorkoutCardPreviewModal from "./parser/WorkoutCardPreviewModal";
 import WorkoutInputPanel from "./parser/WorkoutInputPanel";
 import WorkoutResultPanel from "./parser/WorkoutResultPanel";
+import type { LoadPlanOrTemplatePayload } from "./parser/LoadPlanOrTemplatePopover";
 
 const EXAMPLE_WORKOUT_TEXT = `Agachamento livre
 1x12x40kg
@@ -82,7 +91,10 @@ const WorkoutParser = () => {
   const [pendingCopyWorkout, setPendingCopyWorkout] = useState<{
     text: string;
     tipoTreino?: string;
+    sourceLabel?: string;
   } | null>(null);
+  const [restoredDraftBanner, setRestoredDraftBanner] = useState(false);
+  const draftHydratedRef = useRef(false);
   const [selectedAlunoId, setSelectedAlunoId] = useState("");
   const [dataTreino, setDataTreino] = useState(() => formatLocalIsoDate(new Date()));
   const [tipoTreino, setTipoTreino] = useState("");
@@ -91,6 +103,7 @@ const WorkoutParser = () => {
   const [cardPreferences, setCardPreferences] = useState<WorkoutCardPreferences>(() =>
     loadWorkoutCardPreferences(user?.id),
   );
+  const whatsappApiConfigured = isWhatsappConfigured();
 
   useEffect(() => {
     setCardPreferences(loadWorkoutCardPreferences(user?.id));
@@ -153,16 +166,19 @@ const WorkoutParser = () => {
     };
   }, [cardPreferences, trainerProfile]);
 
-  // Hidratação síncrona vinda do Histórico (edição/repetir), da extração por período do Aluno ou de um Modelo/Ficha Ativa
+  // Hidratação síncrona vinda do Histórico (edição/repetir), da extração por período do Aluno, de Modelo/Ficha Ativa ou atalho de aluno
   useEffect(() => {
     const state = location.state as {
       editWorkout?: EditWorkoutState;
       prefillParser?: PrefillParserState;
       prefillTemplate?: { alunoId?: string; tipoTreino?: string; workoutText: string };
+      preselectedAlunoId?: string;
     } | null;
 
     if (state?.editWorkout) {
       const workout = state.editWorkout;
+      draftHydratedRef.current = true;
+      setRestoredDraftBanner(false);
       setEditingId(workout.id);
       setEditingObservacoes(workout.observacoes ?? undefined);
       setSelectedAlunoId(workout.aluno_id);
@@ -175,6 +191,8 @@ const WorkoutParser = () => {
 
     if (state?.prefillTemplate) {
       const tpl = state.prefillTemplate;
+      draftHydratedRef.current = true;
+      setRestoredDraftBanner(false);
       setEditingId(null);
       setEditingObservacoes(undefined);
       if (tpl.alunoId) setSelectedAlunoId(tpl.alunoId);
@@ -191,6 +209,8 @@ const WorkoutParser = () => {
 
     if (state?.prefillParser) {
       const prefill = state.prefillParser;
+      draftHydratedRef.current = true;
+      setRestoredDraftBanner(false);
       setEditingId(null);
       setEditingObservacoes(undefined);
       setSelectedAlunoId(prefill.alunoId);
@@ -207,10 +227,54 @@ const WorkoutParser = () => {
       }
 
       window.history.replaceState({}, document.title);
+      return;
     }
-  }, [location.state]);
+
+    if (state?.preselectedAlunoId) {
+      draftHydratedRef.current = true;
+      setRestoredDraftBanner(false);
+      setEditingId(null);
+      setEditingObservacoes(undefined);
+      setSelectedAlunoId(state.preselectedAlunoId);
+      setDataTreino(formatLocalIsoDate(new Date()));
+      window.history.replaceState({}, document.title);
+      return;
+    }
+
+    if (!draftHydratedRef.current && user?.id) {
+      draftHydratedRef.current = true;
+      const savedDraft = loadParserDraft(user.id);
+      if (savedDraft) {
+        setSelectedAlunoId(savedDraft.selectedAlunoId || "");
+        setDataTreino(savedDraft.workoutDate || formatLocalIsoDate(new Date()));
+        setTipoTreino(savedDraft.tipoTreino || "");
+        setWorkoutText(savedDraft.workoutText || "");
+        setRestoredDraftBanner(true);
+      }
+    }
+  }, [location.state, user?.id]);
+
+  // Persistência automática do rascunho fora do modo edição
+  useEffect(() => {
+    if (!draftHydratedRef.current || !user?.id || editingId) return;
+    const draft = {
+      schemaVersion: 1 as const,
+      updatedAt: Date.now(),
+      selectedAlunoId,
+      workoutDate: dataTreino,
+      tipoTreino,
+      workoutText,
+    };
+    if (hasMeaningfulParserDraft(draft)) {
+      saveParserDraft(user.id, draft);
+    } else {
+      clearParserDraft(user.id);
+    }
+  }, [user?.id, editingId, selectedAlunoId, dataTreino, tipoTreino, workoutText]);
 
   const resetForm = () => {
+    clearParserDraft(user?.id);
+    setRestoredDraftBanner(false);
     setWorkoutText("");
     setSelectedAlunoId("");
     setTipoTreino("");
@@ -251,15 +315,29 @@ const WorkoutParser = () => {
     setWorkoutText(EXAMPLE_WORKOUT_TEXT);
   };
 
-  const applyCopiedWorkout = (text: string, nextTipo?: string) => {
+  const applyCopiedWorkout = (text: string, nextTipo?: string, sourceLabel?: string) => {
     setWorkoutText(text);
-    if (nextTipo && !tipoTreino.trim()) {
+    if (nextTipo && (!tipoTreino.trim() || sourceLabel)) {
       setTipoTreino(nextTipo);
     }
     toast({
-      title: "Último treino carregado",
-      description: "Os exercícios da última sessão foram preenchidos no Parser.",
+      title: sourceLabel ? `${sourceLabel} carregado` : "Último treino carregado",
+      description: sourceLabel
+        ? "Ajuste cargas ou repetições livremente — o modelo original permanece intacto."
+        : "Os exercícios da última sessão foram preenchidos no Parser.",
     });
+  };
+
+  const handleLoadPlanOrTemplate = (payload: LoadPlanOrTemplatePayload) => {
+    if (workoutText.trim().length > 0 && workoutText.trim() !== payload.workoutText.trim()) {
+      setPendingCopyWorkout({
+        text: payload.workoutText,
+        tipoTreino: payload.tipoTreino,
+        sourceLabel: payload.sourceLabel,
+      });
+      return;
+    }
+    applyCopiedWorkout(payload.workoutText, payload.tipoTreino, payload.sourceLabel);
   };
 
   const handleCopyLastWorkout = async () => {
@@ -564,6 +642,24 @@ const WorkoutParser = () => {
           </p>
         </div>
 
+        {restoredDraftBanner && !editingId && (
+          <Alert className="border-primary/30 bg-primary/5 flex flex-wrap items-center justify-between gap-3">
+            <AlertDescription className="text-sm text-foreground">
+              Rascunho anterior do Parser restaurado automaticamente.
+            </AlertDescription>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={resetForm}
+              className="shrink-0"
+            >
+              <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+              Descartar rascunho
+            </Button>
+          </Alert>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
           <WorkoutInputPanel
             alunos={alunos}
@@ -585,6 +681,7 @@ const WorkoutParser = () => {
             onParse={handleParseWorkout}
             onUseExample={handleUseExample}
             onCopyLastWorkout={handleCopyLastWorkout}
+            onLoadPlanOrTemplate={handleLoadPlanOrTemplate}
             onCancelEdit={handleCancelEdit}
             onSave={handleSaveWorkout}
           />
@@ -596,9 +693,10 @@ const WorkoutParser = () => {
             usingWhatsapp={usingWhatsapp}
             fallbackTelefone={fallbackTelefone}
             canSend={canSend}
+            whatsappApiConfigured={whatsappApiConfigured}
             isExporting={isExporting}
             isSendingWhatsapp={isSendingWhatsapp}
-            cardPreferences={cardPreferences}
+            cardPreferences={effectiveCardPreferences}
             onOpenPreview={() => setPreviewOpen(true)}
             onCopyText={handleCopyShareText}
             onDownloadStory={handleDownloadStory}
@@ -615,9 +713,11 @@ const WorkoutParser = () => {
         studentName={selectedAluno?.nome || "ALUNO"}
         dateFormatted={dateFormatted}
         workoutType={tipoTreino}
-        preferences={cardPreferences}
+        preferences={effectiveCardPreferences}
+        trainerSignatureLine={trainerSignatureLine}
         onUpdatePreferences={handleUpdateCardPreferences}
         canSendWhatsapp={canSend}
+        showWhatsappApiButton={whatsappApiConfigured}
         isExporting={isExporting}
         isSendingWhatsapp={isSendingWhatsapp}
         onDownloadStory={handleDownloadStory}
@@ -630,12 +730,20 @@ const WorkoutParser = () => {
         onClose={() => setPendingCopyWorkout(null)}
         onConfirm={() => {
           if (pendingCopyWorkout) {
-            applyCopiedWorkout(pendingCopyWorkout.text, pendingCopyWorkout.tipoTreino);
+            applyCopiedWorkout(
+              pendingCopyWorkout.text,
+              pendingCopyWorkout.tipoTreino,
+              pendingCopyWorkout.sourceLabel,
+            );
           }
           setPendingCopyWorkout(null);
         }}
         title="Substituir exercícios atuais?"
-        description="Já existem exercícios digitados no Parser. Deseja substituí-los pelo último treino registrado deste aluno?"
+        description={
+          pendingCopyWorkout?.sourceLabel
+            ? `Já existem exercícios digitados no Parser. Deseja substituí-los por "${pendingCopyWorkout.sourceLabel}"?`
+            : "Já existem exercícios digitados no Parser. Deseja substituí-los pelo último treino registrado deste aluno?"
+        }
         confirmText="Substituir"
         cancelText="Manter atual"
       />

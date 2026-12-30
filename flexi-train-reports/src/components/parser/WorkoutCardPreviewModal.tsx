@@ -28,8 +28,10 @@ interface WorkoutCardPreviewModalProps {
   dateFormatted: string;
   workoutType?: string;
   preferences: WorkoutCardPreferences;
+  trainerSignatureLine?: string;
   onUpdatePreferences: (patch: Partial<WorkoutCardPreferences>) => void;
   canSendWhatsapp: boolean;
+  showWhatsappApiButton?: boolean;
   isExporting: boolean;
   isSendingWhatsapp: boolean;
   onDownloadStory: () => void;
@@ -48,8 +50,10 @@ const WorkoutCardPreviewModal = ({
   dateFormatted,
   workoutType,
   preferences,
+  trainerSignatureLine,
   onUpdatePreferences,
   canSendWhatsapp,
+  showWhatsappApiButton = true,
   isExporting,
   isSendingWhatsapp,
   onDownloadStory,
@@ -110,6 +114,7 @@ const WorkoutCardPreviewModal = ({
                     date={dateFormatted}
                     workoutType={workoutType}
                     preferences={preferences}
+                    trainerSignatureLine={trainerSignatureLine}
                     previewMode="inline"
                   />
                 </div>
@@ -235,19 +240,21 @@ const WorkoutCardPreviewModal = ({
                 Copiar Texto
               </Button>
 
-              <Button
-                type="button"
-                onClick={onRequestSendWhatsapp}
-                disabled={!canSendWhatsapp || isSendingWhatsapp}
-                className="bg-green-600 hover:bg-green-700 text-white"
-              >
-                {isSendingWhatsapp ? (
-                  <Zap className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4 mr-2" />
-                )}
-                Enviar WhatsApp
-              </Button>
+              {showWhatsappApiButton && (
+                <Button
+                  type="button"
+                  onClick={onRequestSendWhatsapp}
+                  disabled={!canSendWhatsapp || isSendingWhatsapp}
+                  className="bg-green-600 hover:bg-green-700 text-white"
+                >
+                  {isSendingWhatsapp ? (
+                    <Zap className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4 mr-2" />
+                  )}
+                  Enviar WhatsApp
+                </Button>
+              )}
             </div>
           </div>
         </div>

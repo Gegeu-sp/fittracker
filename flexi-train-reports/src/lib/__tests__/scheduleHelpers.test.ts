@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   computeAttendanceStats,
   detectScheduleConflicts,
+  expandWeeklyRecurrenceDates,
+  formatRelativeDaysLabel,
   getTodaySessions,
   getWeekDates,
   parseTimeToMinutes,
@@ -69,5 +71,33 @@ describe("scheduleHelpers", () => {
     const week = getWeekDates(new Date(2026, 11, 28)); // Mon 2026-12-28
     expect(week[0]).toBe("2026-12-28");
     expect(week[6]).toBe("2027-01-03");
+  });
+
+  it("expands weekly recurrence dates clamped to 1..12 weeks", () => {
+    // 2026-12-28 is Monday (1)
+    const dates = expandWeeklyRecurrenceDates("2026-12-28", [1, 3, 5], 2);
+    expect(dates).toEqual([
+      "2026-12-28",
+      "2026-12-30",
+      "2027-01-01",
+      "2027-01-04",
+      "2027-01-06",
+      "2027-01-08",
+    ]);
+
+    expect(expandWeeklyRecurrenceDates("2026-12-28", [], 4)).toEqual([]);
+    expect(expandWeeklyRecurrenceDates("invalid", [1], 4)).toEqual([]);
+    expect(expandWeeklyRecurrenceDates("2026-12-28", [1], 0)).toHaveLength(1);
+    expect(expandWeeklyRecurrenceDates("2026-12-28", [1], 20)).toHaveLength(12);
+  });
+
+  it("formats relative days label in Portuguese", () => {
+    const ref = new Date(2026, 11, 30, 15, 0);
+    expect(formatRelativeDaysLabel(null, ref)).toBe("Sem treinos");
+    expect(formatRelativeDaysLabel("", ref)).toBe("Sem treinos");
+    expect(formatRelativeDaysLabel("2026-12-30", ref)).toBe("Hoje");
+    expect(formatRelativeDaysLabel("2026-12-29", ref)).toBe("Ontem");
+    expect(formatRelativeDaysLabel("2026-12-25", ref)).toBe("Há 5d");
+    expect(formatRelativeDaysLabel("2026-12-31", ref)).toBe("Hoje");
   });
 });

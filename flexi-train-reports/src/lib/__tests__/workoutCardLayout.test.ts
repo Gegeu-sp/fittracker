@@ -22,9 +22,9 @@ describe("computeWorkoutCardLayout", () => {
       expect(cfg.cardWidth).toBe(720);
       expect(cfg.minHeight).toBe(1280);
       expect(cfg.allowVerticalGrowth).toBe(true);
-      expect(cfg.columns.setsWidth).toBeGreaterThan(0);
-      expect(cfg.columns.repsWidth).toBeGreaterThan(0);
-      expect(cfg.columns.volumeWidth).toBeGreaterThanOrEqual(90);
+      expect(cfg.columns.setsWidth).toBeGreaterThanOrEqual(62);
+      expect(cfg.columns.repsWidth).toBeGreaterThanOrEqual(72);
+      expect(cfg.columns.volumeWidth).toBeGreaterThanOrEqual(114);
       expect(cfg.typography.exerciseNameFontSize).toBeGreaterThanOrEqual(15);
       expect(cfg.typography.statValueFontSize).toBeGreaterThanOrEqual(16);
     });

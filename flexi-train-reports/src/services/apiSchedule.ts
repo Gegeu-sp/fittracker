@@ -78,6 +78,36 @@ export async function createScheduledSession(
   return data as unknown as ScheduledSession;
 }
 
+export async function createScheduledSessionsBatch(
+  inputs: UpsertScheduledSessionInput[],
+): Promise<ScheduledSession[]> {
+  if (inputs.length === 0) return [];
+  const userId = await getAuthenticatedUserId();
+  const rows = inputs.map((input) => ({
+    user_id: userId,
+    aluno_id: input.alunoId,
+    data_aula: input.dataAula,
+    hora_inicio: input.horaInicio,
+    duracao_min: input.duracaoMin,
+    foco_divisao: input.focoDivisao?.trim() || null,
+    status: input.status ?? "agendada",
+    observacoes: input.observacoes?.trim() || null,
+  }));
+
+  const { data, error } = await supabase
+    .from("scheduled_sessions")
+    .insert(rows)
+    .select(
+      `
+      *,
+      aluno:alunos (id, nome, status)
+    `,
+    );
+
+  if (error) throw error;
+  return (data ?? []) as unknown as ScheduledSession[];
+}
+
 export async function updateScheduledSession(
   id: string,
   input: Partial<UpsertScheduledSessionInput>,

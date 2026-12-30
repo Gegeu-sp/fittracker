@@ -69,6 +69,24 @@ export async function captureElementAsPngDataUrl(
       height,
       windowWidth: width,
       windowHeight: height,
+      scrollX: 0,
+      scrollY: 0,
+      x: 0,
+      y: 0,
+      onclone: (clonedDoc) => {
+        const clonedEl = clonedDoc.getElementById(elementId);
+        if (clonedEl) {
+          clonedEl.style.position = "static";
+          clonedEl.style.left = "0px";
+          clonedEl.style.top = "0px";
+          clonedEl.style.transform = "none";
+          clonedEl.style.display = "block";
+          clonedEl.querySelectorAll("svg").forEach((svg) => {
+            svg.style.display = "block";
+            svg.style.flexShrink = "0";
+          });
+        }
+      },
     });
 
     return canvas.toDataURL("image/png");

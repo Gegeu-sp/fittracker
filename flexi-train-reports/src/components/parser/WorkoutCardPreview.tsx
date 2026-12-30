@@ -42,7 +42,8 @@ const WorkoutCardPreview = ({
   const layout = computeWorkoutCardLayout(parsedWorkout.exercises.length, displayName);
   const { columns: cols, spacing, typography } = layout;
 
-  const gridTemplateColumns = `minmax(0, 1fr) ${cols.setsWidth}px ${cols.repsWidth}px ${cols.volumeWidth}px`;
+  const checkIconSize = Math.max(16, typography.exerciseNameFontSize - 1);
+  const checkTextOffset = checkIconSize + 10;
   const borderRadiusCard =
     layout.tier === "compact" || layout.tier === "extended" ? "18px" : "24px";
 
@@ -77,6 +78,29 @@ const WorkoutCardPreview = ({
           color: theme.textPrimary,
           fontFamily: "'Montserrat', 'Inter', system-ui, -apple-system, sans-serif",
         } as const);
+
+  const summaryRows = [
+    [
+      { label: "Exercícios", value: formatIntegerPtBr(parsedWorkout.exercises.length) },
+      { label: "Séries Totais", value: formatIntegerPtBr(parsedWorkout.totalSets) },
+    ],
+    [
+      { label: "Repetições", value: formatIntegerPtBr(parsedWorkout.totalReps) },
+      { label: "Volume Total", value: formatKg(parsedWorkout.totalVolume) },
+    ],
+  ];
+
+  const colBoxBase = {
+    textAlign: "center" as const,
+    backgroundColor: theme.statBg,
+    padding: "7px 4px",
+    borderRadius: "10px",
+    border: `1px solid ${theme.statBorder}`,
+    fontVariantNumeric: "tabular-nums" as const,
+    boxSizing: "border-box" as const,
+    flexShrink: 0,
+    marginLeft: `${cols.gap}px`,
+  };
 
   return (
     <div id={id} style={wrapperStyle}>
@@ -124,7 +148,7 @@ const WorkoutCardPreview = ({
         />
       </div>
 
-      {/* Conteúdo principal com fluxo vertical livre e alinhado */}
+      {/* Conteúdo principal com Flexbox explícito compatível com html2canvas */}
       <div
         style={{
           position: "relative",
@@ -133,7 +157,6 @@ const WorkoutCardPreview = ({
           padding: spacing.contentPadding,
           display: "flex",
           flexDirection: "column",
-          gap: `${spacing.sectionGap}px`,
           boxSizing: "border-box",
         }}
       >
@@ -141,86 +164,103 @@ const WorkoutCardPreview = ({
         <header
           style={{
             textAlign: "center",
-            marginBottom: `${spacing.headerMarginBottom}px`,
+            marginBottom: `${spacing.sectionGap + spacing.headerMarginBottom}px`,
             flexShrink: 0,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            gap: "12px",
           }}
         >
-          <span
+          <div
             style={{
-              display: "inline-flex",
+              display: "flex",
               alignItems: "center",
-              gap: "6px",
-              padding: "6px 14px",
+              justifyContent: "center",
+              padding: "7px 15px",
               borderRadius: "999px",
               fontSize: "13px",
               fontWeight: 700,
               letterSpacing: "1.4px",
+              lineHeight: 1.2,
               textTransform: "uppercase",
               color: theme.accentText,
               backgroundColor: theme.accentSoft,
               border: `1px solid ${theme.statBorder}`,
+              marginBottom: "14px",
+              boxSizing: "border-box",
             }}
           >
-            <Dumbbell size={14} color={theme.accent} strokeWidth={2.5} />
-            <span>Relatório de Treino</span>
-          </span>
+            <Dumbbell
+              size={14}
+              color={theme.accent}
+              strokeWidth={2.5}
+              style={{ display: "block", flexShrink: 0, marginRight: "7px" }}
+            />
+            <span style={{ lineHeight: 1.2 }}>Relatório de Treino</span>
+          </div>
 
           <h1
             style={{
-              margin: 0,
+              margin: "0 0 12px 0",
+              width: "100%",
               fontSize: `${layout.titleFontSize}px`,
               fontWeight: 900,
               color: theme.textPrimary,
               textTransform: "uppercase",
               letterSpacing: "0.8px",
               lineHeight: 1.18,
-              wordBreak: "break-word",
+              textAlign: "center",
+              overflowWrap: "break-word",
+              wordBreak: "normal",
             }}
           >
             {displayName}
           </h1>
 
           {cleanWorkoutType && (
-            <span
+            <div
               style={{
-                display: "inline-flex",
+                display: "flex",
                 alignItems: "center",
-                padding: "7px 16px",
+                justifyContent: "center",
+                padding: "7px 18px",
                 borderRadius: "999px",
                 fontSize: `${Math.max(14, typography.dateFontSize - 3)}px`,
                 fontWeight: 700,
+                lineHeight: 1.25,
                 color: theme.badgeText,
                 backgroundColor: theme.badgeBg,
                 border: `1px solid ${theme.badgeBorder}`,
                 maxWidth: "100%",
-                wordBreak: "break-word",
+                textAlign: "center",
+                overflowWrap: "break-word",
+                wordBreak: "normal",
+                marginBottom: "12px",
+                boxSizing: "border-box",
               }}
             >
-              {cleanWorkoutType}
-            </span>
+              <span>{cleanWorkoutType}</span>
+            </div>
           )}
 
           <div
             style={{
               fontSize: `${typography.dateFontSize - 2}px`,
               fontWeight: 600,
+              lineHeight: 1.25,
               color: theme.textSecondary,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: "8px",
             }}
           >
             <Calendar
               size={Math.max(16, typography.dateFontSize - 2)}
               color={theme.accent}
               strokeWidth={2.3}
+              style={{ display: "block", flexShrink: 0, marginRight: "8px" }}
             />
-            <span>{date}</span>
+            <span style={{ lineHeight: 1.25, whiteSpace: "nowrap" }}>{date}</span>
           </div>
         </header>
 
@@ -230,10 +270,12 @@ const WorkoutCardPreview = ({
             backgroundColor: theme.surfaceBg,
             borderRadius: borderRadiusCard,
             padding: spacing.sectionPadding,
+            marginBottom: `${spacing.sectionGap}px`,
             boxShadow: theme.isLight
               ? "0 8px 28px rgba(15, 23, 42, 0.08)"
               : "0 12px 32px rgba(0, 0, 0, 0.28)",
             border: `1px solid ${theme.surfaceBorder}`,
+            boxSizing: "border-box",
           }}
         >
           <div
@@ -249,9 +291,9 @@ const WorkoutCardPreview = ({
                 margin: 0,
                 fontSize: `${typography.sectionTitleFontSize - 2}px`,
                 fontWeight: 800,
+                lineHeight: 1.2,
                 display: "flex",
                 alignItems: "center",
-                gap: "10px",
                 color: theme.textPrimary,
                 textTransform: "uppercase",
                 letterSpacing: "0.8px",
@@ -261,15 +303,18 @@ const WorkoutCardPreview = ({
                 size={typography.sectionTitleFontSize - 2}
                 color={theme.accent}
                 strokeWidth={2.4}
+                style={{ display: "block", flexShrink: 0, marginRight: "10px" }}
               />
-              <span>Exercícios</span>
+              <span style={{ lineHeight: 1.2 }}>Exercícios</span>
             </h2>
             <span
               style={{
                 fontSize: "13px",
                 fontWeight: 700,
+                lineHeight: 1.2,
                 color: theme.textMuted,
                 fontVariantNumeric: "tabular-nums",
+                whiteSpace: "nowrap",
               }}
             >
               {parsedWorkout.exercises.length}{" "}
@@ -277,27 +322,67 @@ const WorkoutCardPreview = ({
             </span>
           </div>
 
-          {/* Cabeçalho explícito das colunas */}
+          {/* Cabeçalho explícito das colunas alinhado ao mesmo Flex das linhas */}
           <div
             style={{
-              display: "grid",
-              gridTemplateColumns,
-              columnGap: `${cols.gap}px`,
+              display: "flex",
               alignItems: "center",
               paddingBottom: "8px",
               marginBottom: "4px",
               borderBottom: `1px solid ${theme.surfaceBorder}`,
               fontSize: "11px",
               fontWeight: 700,
+              lineHeight: 1.2,
               textTransform: "uppercase",
               letterSpacing: "0.8px",
               color: theme.textMuted,
+              boxSizing: "border-box",
             }}
           >
-            <span>Exercício</span>
-            <span style={{ textAlign: "center" }}>Séries</span>
-            <span style={{ textAlign: "center" }}>Reps</span>
-            <span style={{ textAlign: "center" }}>Volume</span>
+            <span
+              style={{
+                flex: "1 1 0",
+                minWidth: 0,
+                paddingLeft: `${checkTextOffset}px`,
+                textAlign: "left",
+                boxSizing: "border-box",
+              }}
+            >
+              Exercício
+            </span>
+            <span
+              style={{
+                width: `${cols.setsWidth}px`,
+                flexShrink: 0,
+                marginLeft: `${cols.gap}px`,
+                textAlign: "center",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Séries
+            </span>
+            <span
+              style={{
+                width: `${cols.repsWidth}px`,
+                flexShrink: 0,
+                marginLeft: `${cols.gap}px`,
+                textAlign: "center",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Reps
+            </span>
+            <span
+              style={{
+                width: `${cols.volumeWidth}px`,
+                flexShrink: 0,
+                marginLeft: `${cols.gap}px`,
+                textAlign: "center",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Volume
+            </span>
           </div>
 
           <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
@@ -310,35 +395,40 @@ const WorkoutCardPreview = ({
                 <li
                   key={`${exercise.name}-${index}`}
                   style={{
-                    display: "grid",
-                    gridTemplateColumns,
-                    columnGap: `${cols.gap}px`,
+                    display: "flex",
                     alignItems: "center",
                     padding: `${spacing.itemPaddingY}px 0`,
                     borderBottom: isLast ? "none" : `1px solid ${theme.surfaceBorder}`,
+                    boxSizing: "border-box",
                   }}
                 >
-                  <div style={{ minWidth: 0 }}>
+                  <div style={{ flex: "1 1 0", minWidth: 0, textAlign: "left" }}>
                     <div
                       style={{
                         display: "flex",
-                        alignItems: "center",
-                        gap: "10px",
+                        alignItems: "flex-start",
                       }}
                     >
                       <CheckCircle2
-                        size={Math.max(16, typography.exerciseNameFontSize - 1)}
+                        size={checkIconSize}
                         color={theme.checkColor}
                         strokeWidth={2.5}
-                        style={{ flexShrink: 0 }}
+                        style={{
+                          display: "block",
+                          flexShrink: 0,
+                          marginRight: "10px",
+                          marginTop: "3px",
+                        }}
                       />
                       <span
                         style={{
                           fontSize: `${typography.exerciseNameFontSize}px`,
                           fontWeight: 700,
-                          lineHeight: 1.28,
+                          lineHeight: 1.3,
                           color: theme.textPrimary,
-                          overflowWrap: "anywhere",
+                          textAlign: "left",
+                          overflowWrap: "break-word",
+                          wordBreak: "normal",
                         }}
                       >
                         {exercise.name}
@@ -350,9 +440,8 @@ const WorkoutCardPreview = ({
                         style={{
                           display: "flex",
                           flexWrap: "wrap",
-                          gap: "6px",
                           marginTop: "6px",
-                          paddingLeft: `${Math.max(16, typography.exerciseNameFontSize - 1) + 10}px`,
+                          paddingLeft: `${checkTextOffset}px`,
                         }}
                       >
                         {exercise.details.map((detail, detailIdx) => (
@@ -361,11 +450,15 @@ const WorkoutCardPreview = ({
                             style={{
                               fontSize: `${Math.max(11, typography.statLabelFontSize)}px`,
                               fontWeight: 600,
+                              lineHeight: 1.3,
                               color: theme.textSecondary,
                               backgroundColor: theme.statBg,
                               border: `1px solid ${theme.surfaceBorder}`,
                               borderRadius: "6px",
                               padding: "2px 7px",
+                              marginRight: "6px",
+                              marginBottom: "4px",
+                              whiteSpace: "nowrap",
                               fontVariantNumeric: "tabular-nums",
                             }}
                           >
@@ -376,25 +469,17 @@ const WorkoutCardPreview = ({
                     )}
                   </div>
 
-                  <div
-                    style={{
-                      textAlign: "center",
-                      backgroundColor: theme.statBg,
-                      padding: "6px 4px",
-                      borderRadius: "10px",
-                      border: `1px solid ${theme.statBorder}`,
-                      fontVariantNumeric: "tabular-nums",
-                    }}
-                  >
+                  <div style={{ ...colBoxBase, width: `${cols.setsWidth}px` }}>
                     <div
                       style={{
                         fontSize: `${typography.statValueFontSize}px`,
                         fontWeight: 800,
                         color: theme.accentText,
-                        lineHeight: 1.15,
+                        lineHeight: 1.2,
+                        whiteSpace: "nowrap",
                       }}
                     >
-                      {exercise.totalSets}
+                      {formatIntegerPtBr(exercise.totalSets)}
                     </div>
                     <div
                       style={{
@@ -402,28 +487,23 @@ const WorkoutCardPreview = ({
                         color: theme.textMuted,
                         textTransform: "uppercase",
                         fontWeight: 600,
+                        lineHeight: 1.2,
+                        marginTop: "1px",
+                        whiteSpace: "nowrap",
                       }}
                     >
                       sér
                     </div>
                   </div>
 
-                  <div
-                    style={{
-                      textAlign: "center",
-                      backgroundColor: theme.statBg,
-                      padding: "6px 4px",
-                      borderRadius: "10px",
-                      border: `1px solid ${theme.statBorder}`,
-                      fontVariantNumeric: "tabular-nums",
-                    }}
-                  >
+                  <div style={{ ...colBoxBase, width: `${cols.repsWidth}px` }}>
                     <div
                       style={{
                         fontSize: `${typography.statValueFontSize}px`,
                         fontWeight: 800,
                         color: theme.accentText,
-                        lineHeight: 1.15,
+                        lineHeight: 1.2,
+                        whiteSpace: "nowrap",
                       }}
                     >
                       {formatIntegerPtBr(totalRepsExercise)}
@@ -434,28 +514,23 @@ const WorkoutCardPreview = ({
                         color: theme.textMuted,
                         textTransform: "uppercase",
                         fontWeight: 600,
+                        lineHeight: 1.2,
+                        marginTop: "1px",
+                        whiteSpace: "nowrap",
                       }}
                     >
                       reps
                     </div>
                   </div>
 
-                  <div
-                    style={{
-                      textAlign: "center",
-                      backgroundColor: theme.statBg,
-                      padding: "6px 4px",
-                      borderRadius: "10px",
-                      border: `1px solid ${theme.statBorder}`,
-                      fontVariantNumeric: "tabular-nums",
-                    }}
-                  >
+                  <div style={{ ...colBoxBase, width: `${cols.volumeWidth}px` }}>
                     <div
                       style={{
                         fontSize: `${typography.statValueFontSize}px`,
                         fontWeight: 800,
                         color: theme.accentText,
-                        lineHeight: 1.15,
+                        lineHeight: 1.2,
+                        whiteSpace: "nowrap",
                       }}
                     >
                       {totalVolumeExercise}
@@ -466,6 +541,9 @@ const WorkoutCardPreview = ({
                         color: theme.textMuted,
                         textTransform: "uppercase",
                         fontWeight: 600,
+                        lineHeight: 1.2,
+                        marginTop: "1px",
+                        whiteSpace: "nowrap",
                       }}
                     >
                       kg
@@ -477,16 +555,18 @@ const WorkoutCardPreview = ({
           </ul>
         </section>
 
-        {/* Seção Resumo */}
+        {/* Seção Resumo (2x2 em Flexbox explícito) */}
         <section
           style={{
             backgroundColor: theme.surfaceBg,
             borderRadius: borderRadiusCard,
             padding: spacing.sectionPadding,
+            marginBottom: `${spacing.sectionGap}px`,
             boxShadow: theme.isLight
               ? "0 8px 28px rgba(15, 23, 42, 0.08)"
               : "0 12px 32px rgba(0, 0, 0, 0.28)",
             border: `1px solid ${theme.surfaceBorder}`,
+            boxSizing: "border-box",
           }}
         >
           <h2
@@ -494,9 +574,9 @@ const WorkoutCardPreview = ({
               margin: "0 0 14px 0",
               fontSize: `${typography.sectionTitleFontSize - 2}px`,
               fontWeight: 800,
+              lineHeight: 1.2,
               display: "flex",
               alignItems: "center",
-              gap: "10px",
               color: theme.textPrimary,
               textTransform: "uppercase",
               letterSpacing: "0.8px",
@@ -506,66 +586,67 @@ const WorkoutCardPreview = ({
               size={typography.sectionTitleFontSize - 2}
               color={theme.accent}
               strokeWidth={2.4}
+              style={{ display: "block", flexShrink: 0, marginRight: "10px" }}
             />
-            <span>Resumo da Sessão</span>
+            <span style={{ lineHeight: 1.2 }}>Resumo da Sessão</span>
           </h2>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-              gap: "12px",
-            }}
-          >
-            {[
-              { label: "Exercícios", value: formatIntegerPtBr(parsedWorkout.exercises.length) },
-              { label: "Séries Totais", value: formatIntegerPtBr(parsedWorkout.totalSets) },
-              {
-                label: "Repetições",
-                value: formatIntegerPtBr(parsedWorkout.totalReps),
-              },
-              {
-                label: "Volume Total",
-                value: formatKg(parsedWorkout.totalVolume),
-              },
-            ].map((stat) => (
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {summaryRows.map((row, rowIndex) => (
               <div
-                key={stat.label}
+                key={rowIndex}
                 style={{
-                  backgroundColor: theme.statBg,
-                  borderRadius: "14px",
-                  padding: "14px 12px",
                   display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  textAlign: "center",
-                  border: `1px solid ${theme.statBorder}`,
-                  fontVariantNumeric: "tabular-nums",
+                  marginTop: rowIndex === 0 ? "0px" : "12px",
                 }}
               >
-                <span
-                  style={{
-                    fontSize: `${Math.max(11, typography.summaryLabelFontSize - 1)}px`,
-                    color: theme.textMuted,
-                    marginBottom: "6px",
-                    textTransform: "uppercase",
-                    fontWeight: 700,
-                    letterSpacing: "0.6px",
-                  }}
-                >
-                  {stat.label}
-                </span>
-                <span
-                  style={{
-                    fontSize: `${typography.summaryValueFontSize}px`,
-                    fontWeight: 900,
-                    color: theme.accentText,
-                    lineHeight: 1.1,
-                  }}
-                >
-                  {stat.value}
-                </span>
+                {row.map((stat, colIndex) => (
+                  <div
+                    key={stat.label}
+                    style={{
+                      flex: "1 1 0",
+                      minWidth: 0,
+                      marginLeft: colIndex === 0 ? "0px" : "12px",
+                      backgroundColor: theme.statBg,
+                      borderRadius: "14px",
+                      padding: "14px 12px",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      textAlign: "center",
+                      border: `1px solid ${theme.statBorder}`,
+                      fontVariantNumeric: "tabular-nums",
+                      boxSizing: "border-box",
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: `${Math.max(11, typography.summaryLabelFontSize - 1)}px`,
+                        color: theme.textMuted,
+                        marginBottom: "6px",
+                        lineHeight: 1.2,
+                        textTransform: "uppercase",
+                        fontWeight: 700,
+                        letterSpacing: "0.6px",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {stat.label}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: `${typography.summaryValueFontSize}px`,
+                        fontWeight: 900,
+                        color: theme.accentText,
+                        lineHeight: 1.15,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {stat.value}
+                    </span>
+                  </div>
+                ))}
               </div>
             ))}
           </div>
@@ -582,7 +663,6 @@ const WorkoutCardPreview = ({
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
-              gap: "10px",
             }}
           >
             {cleanQuote && (
@@ -594,25 +674,35 @@ const WorkoutCardPreview = ({
                   padding: "15px 20px",
                   fontSize: `${Math.max(16, typography.footerFontSize - 4)}px`,
                   fontWeight: 800,
+                  lineHeight: 1.28,
                   color: theme.isLight ? "#f8fafc" : theme.accentText,
                   textTransform: "uppercase",
-                  letterSpacing: "0.9px",
+                  letterSpacing: "0.8px",
                   backgroundColor: theme.footerBg,
                   borderRadius: "18px",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: "10px",
                   border: `1px solid ${theme.footerBorder}`,
+                  marginBottom: cleanSignature || cleanBrandHandle ? "10px" : "0px",
                 }}
               >
                 <Flame
                   size={Math.max(18, typography.footerFontSize - 4)}
                   color={theme.isLight ? "#34d399" : theme.accent}
                   strokeWidth={2.4}
-                  style={{ flexShrink: 0 }}
+                  style={{ display: "block", flexShrink: 0, marginRight: "10px" }}
                 />
-                <span style={{ overflowWrap: "anywhere" }}>{cleanQuote}</span>
+                <span
+                  style={{
+                    lineHeight: 1.28,
+                    overflowWrap: "break-word",
+                    wordBreak: "normal",
+                    textAlign: "center",
+                  }}
+                >
+                  {cleanQuote}
+                </span>
               </div>
             )}
 
@@ -621,9 +711,13 @@ const WorkoutCardPreview = ({
                 style={{
                   fontSize: "15px",
                   fontWeight: 700,
+                  lineHeight: 1.3,
                   color: theme.textSecondary,
                   textAlign: "center",
                   letterSpacing: "0.4px",
+                  overflowWrap: "break-word",
+                  wordBreak: "normal",
+                  maxWidth: "100%",
                 }}
               >
                 {cleanSignature || cleanBrandHandle}

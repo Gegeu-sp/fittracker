@@ -30,7 +30,7 @@ const SessionFloatingTimerBar = ({ visible }: SessionFloatingTimerBarProps) => {
 
   if (minimized) {
     return (
-      <div className="fixed bottom-3 right-3 z-40">
+      <div className="fixed bottom-[4.75rem] md:bottom-3 right-3 z-40">
         <Button
           type="button"
           onClick={() => setMinimized(false)}
@@ -60,7 +60,7 @@ const SessionFloatingTimerBar = ({ visible }: SessionFloatingTimerBarProps) => {
     <div
       role="region"
       aria-label="Barra flutuante de cronômetro e descanso"
-      className="fixed bottom-3 inset-x-3 z-40 sm:left-auto sm:right-6 sm:w-[420px] rounded-2xl border border-primary/35 bg-card/95 backdrop-blur-md shadow-2xl overflow-hidden"
+      className="fixed bottom-[4.75rem] md:bottom-3 inset-x-3 z-40 sm:left-auto sm:right-6 sm:w-[420px] rounded-2xl border border-primary/35 bg-card/95 backdrop-blur-md shadow-2xl overflow-hidden"
     >
       {/* Barra de progresso do descanso */}
       <div className="h-1 w-full bg-secondary">

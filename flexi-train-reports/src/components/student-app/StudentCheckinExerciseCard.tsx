@@ -20,6 +20,7 @@ interface StudentCheckinExerciseCardProps {
   onToggleSetCompleted: (exerciseId: string, setId: string, completed: boolean) => void;
   onAddSet: (exerciseId: string) => void;
   onRemoveSet: (exerciseId: string, setId: string) => void;
+  onRemoveExercise?: (exerciseId: string) => void;
 }
 
 const StudentCheckinExerciseCard = ({
@@ -29,6 +30,7 @@ const StudentCheckinExerciseCard = ({
   onToggleSetCompleted,
   onAddSet,
   onRemoveSet,
+  onRemoveExercise,
 }: StudentCheckinExerciseCardProps) => {
   const totalVolume = exercise.sets.reduce(
     (sum, s) => sum + computeCheckinSetVolume(s),
@@ -43,10 +45,18 @@ const StudentCheckinExerciseCard = ({
     <Card className="card-fitness">
       <CardContent className="p-4 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="font-bold text-foreground text-base leading-snug">
-              <span className="text-primary mr-1.5 tabular-nums">{index + 1}.</span>
-              {exercise.name}
+          <div className="min-w-0 flex-1">
+            <h3 className="font-bold text-foreground text-base leading-snug flex flex-wrap items-center gap-1.5">
+              <span className="text-primary tabular-nums">{index + 1}.</span>
+              <span>{exercise.name}</span>
+              {exercise.isExtra && (
+                <Badge
+                  variant="secondary"
+                  className="text-[10px] font-semibold px-1.5 py-0 border border-primary/30 text-primary"
+                >
+                  Extra
+                </Badge>
+              )}
             </h3>
             {exercise.lastReferenceSummary && (
               <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
@@ -61,9 +71,23 @@ const StudentCheckinExerciseCard = ({
               </p>
             )}
           </div>
-          <Badge variant="outline" className="text-xs border-primary/30 text-primary metric-number shrink-0">
-            {totalSeries}s • {formatKg(totalVolume)}
-          </Badge>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Badge variant="outline" className="text-xs border-primary/30 text-primary metric-number">
+              {totalSeries}s • {formatKg(totalVolume)}
+            </Badge>
+            {exercise.isExtra && onRemoveExercise && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                onClick={() => onRemoveExercise(exercise.id)}
+                aria-label={`Remover exercício extra ${exercise.name}`}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </div>
         </div>
 
         <div className="space-y-2">

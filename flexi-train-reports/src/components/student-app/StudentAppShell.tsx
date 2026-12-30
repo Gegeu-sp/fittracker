@@ -10,6 +10,7 @@ import {
   Gauge,
   Hourglass,
   Instagram,
+  KeyRound,
   Loader2,
   LogOut,
   Minus,
@@ -24,6 +25,15 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -41,6 +51,8 @@ import {
   buildEditableWorkoutFromPlan,
   clearStudentCheckinDraft,
   computeCheckinTotals,
+  createExtraCheckinExercise,
+  isValidRepsFormat,
   loadStudentCheckinDraft,
   resolveSuggestedDivision,
   saveStudentCheckinDraft,
@@ -48,6 +60,7 @@ import {
   type EditableCheckinExercise,
   type EditableCheckinSet,
 } from "@/lib/studentCheckin";
+import { updateAccountPassword } from "@/services/apiAuth";
 import { formatDateDisplay } from "@/lib/utils";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
 import {
@@ -82,6 +95,15 @@ const StudentAppShell = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [duplicateConfirmOpen, setDuplicateConfirmOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"today" | "history">("today");
+  const [addExerciseOpen, setAddExerciseOpen] = useState(false);
+  const [extraName, setExtraName] = useState("");
+  const [extraSeries, setExtraSeries] = useState("3");
+  const [extraReps, setExtraReps] = useState("12");
+  const [extraWeight, setExtraWeight] = useState("0");
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const initializedRef = useRef(false);
 
   const defaultRest = workspace?.trainer.defaultRestSeconds ?? 60;
@@ -241,6 +263,93 @@ const StudentAppShell = () => {
     );
   };
 
+  const handleRemoveExercise = (exerciseId: string) => {
+    setExercises((prev) => prev.filter((ex) => ex.id !== exerciseId));
+  };
+
+  const handleAddExtraExercise = () => {
+    const cleanName = extraName.trim();
+    if (!cleanName) {
+      toast({
+        title: "Informe o nome do exercício",
+        description: "Digite o nome do exercício extra antes de adicionar.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!isValidRepsFormat(extraReps)) {
+      toast({
+        title: "Repetições inválidas",
+        description: "Use um número (ex.: 12) ou unilateral (ex.: 10/10).",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const parsedSeries = Number.parseInt(extraSeries, 10);
+    const parsedWeight = Number.parseFloat(extraWeight.replace(",", "."));
+    const created = createExtraCheckinExercise({
+      name: cleanName,
+      series: Number.isFinite(parsedSeries) ? parsedSeries : 3,
+      repeticoes: extraReps,
+      peso: Number.isFinite(parsedWeight) ? parsedWeight : 0,
+    });
+
+    setExercises((prev) => [...prev, created]);
+    setExtraName("");
+    setExtraSeries("3");
+    setExtraReps("12");
+    setExtraWeight("0");
+    setAddExerciseOpen(false);
+    toast({
+      title: "Exercício extra adicionado",
+      description: `${created.name} foi incluído no seu treino de hoje.`,
+    });
+  };
+
+  const handleUpdatePassword = async () => {
+    if (newPassword.length < 6) {
+      toast({
+        title: "Senha muito curta",
+        description: "Informe uma senha com pelo menos 6 caracteres.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast({
+        title: "Senhas diferentes",
+        description: "A confirmação deve ser igual à nova senha.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      await updateAccountPassword(newPassword);
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordModalOpen(false);
+      toast({
+        title: "Senha alterada!",
+        description: "Sua nova senha já está ativa para os próximos acessos.",
+      });
+    } catch (err) {
+      toast({
+        title: "Erro ao alterar senha",
+        description:
+          err instanceof Error
+            ? err.message
+            : "Não foi possível atualizar sua senha agora.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUpdatingPassword(false);
+    }
+  };
+
   const performSubmit = async () => {
     const payload = serializeCheckinForSubmit(exercises);
     if (payload.length === 0) {
@@ -378,6 +487,16 @@ const StudentAppShell = () => {
               </span>
             )}
             <ThemeToggle variant="compact" align="end" />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setPasswordModalOpen(true)}
+              aria-label="Alterar senha"
+              title="Alterar senha"
+              className="h-8 w-8 text-muted-foreground"
+            >
+              <KeyRound className="h-4 w-4" />
+            </Button>
             <Button
               variant="ghost"
               size="sm"
@@ -540,8 +659,19 @@ const StudentAppShell = () => {
                       onToggleSetCompleted={handleToggleSetCompleted}
                       onAddSet={handleAddSet}
                       onRemoveSet={handleRemoveSet}
+                      onRemoveExercise={handleRemoveExercise}
                     />
                   ))}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setAddExerciseOpen(true)}
+                    className="w-full border-dashed border-primary/40 text-primary hover:bg-primary/10"
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Adicionar exercício
+                  </Button>
                 </div>
 
                 {/* PSE 1–10 + Observações */}
@@ -808,6 +938,142 @@ const StudentAppShell = () => {
         confirmText="Salvar mesmo assim"
         isLoading={isSaving}
       />
+
+      {/* Modal Adicionar Exercício Extra */}
+      <Dialog open={addExerciseOpen} onOpenChange={setAddExerciseOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Adicionar Exercício Extra</DialogTitle>
+            <DialogDescription>
+              Inclua um exercício adicional apenas no check-in de hoje (sua ficha original não é
+              alterada).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="extra-ex-name">Nome do exercício *</Label>
+              <Input
+                id="extra-ex-name"
+                placeholder="Ex.: Panturrilha em pé"
+                value={extraName}
+                onChange={(e) => setExtraName(e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="space-y-1.5">
+                <Label htmlFor="extra-ex-series">Séries</Label>
+                <Input
+                  id="extra-ex-series"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={extraSeries}
+                  onChange={(e) => setExtraSeries(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="extra-ex-reps">Reps</Label>
+                <Input
+                  id="extra-ex-reps"
+                  placeholder="12 ou 10/10"
+                  value={extraReps}
+                  onChange={(e) => setExtraReps(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="extra-ex-weight">Carga (kg)</Label>
+                <Input
+                  id="extra-ex-weight"
+                  type="number"
+                  min={0}
+                  max={2000}
+                  step="0.5"
+                  value={extraWeight}
+                  onChange={(e) => setExtraWeight(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddExerciseOpen(false)}>
+              Cancelar
+            </Button>
+            <Button className="btn-fitness" onClick={handleAddExtraExercise}>
+              <Plus className="mr-1.5 h-4 w-4" />
+              Incluir no treino
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Alterar Senha */}
+      <Dialog
+        open={passwordModalOpen}
+        onOpenChange={(open) => {
+          setPasswordModalOpen(open);
+          if (!open) {
+            setNewPassword("");
+            setConfirmPassword("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-primary" />
+              Alterar Minha Senha
+            </DialogTitle>
+            <DialogDescription>
+              Defina uma nova senha pessoal (mínimo de 6 caracteres) para acessar o aplicativo.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="student-new-pass">Nova senha</Label>
+              <Input
+                id="student-new-pass"
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Mínimo 6 caracteres"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="student-confirm-pass">Confirmar nova senha</Label>
+              <Input
+                id="student-confirm-pass"
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Repita a nova senha"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setPasswordModalOpen(false)}
+              disabled={isUpdatingPassword}
+            >
+              Cancelar
+            </Button>
+            <Button
+              className="btn-fitness"
+              onClick={() => void handleUpdatePassword()}
+              disabled={isUpdatingPassword}
+            >
+              {isUpdatingPassword ? "Salvando..." : "Atualizar senha"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

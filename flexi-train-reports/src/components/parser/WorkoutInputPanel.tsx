@@ -27,6 +27,9 @@ import {
 import { parseStudentObjectives } from "@/lib/studentObjectives";
 import type { ResolvedExerciseCatalog } from "@/lib/exerciseCatalog";
 import ExerciseAutocompleteBar from "./ExerciseAutocompleteBar";
+import LoadPlanOrTemplatePopover, {
+  type LoadPlanOrTemplatePayload,
+} from "./LoadPlanOrTemplatePopover";
 import type { UnrecognizedWorkoutLine } from "@/lib/workoutParserModel";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -52,6 +55,7 @@ interface WorkoutInputPanelProps {
   onParse: () => void;
   onUseExample: () => void;
   onCopyLastWorkout: () => void;
+  onLoadPlanOrTemplate: (payload: LoadPlanOrTemplatePayload) => void;
   onCancelEdit: () => void;
   onSave: () => void;
 }
@@ -94,6 +98,7 @@ const WorkoutInputPanel = ({
   onParse,
   onUseExample,
   onCopyLastWorkout,
+  onLoadPlanOrTemplate,
   onCancelEdit,
   onSave,
 }: WorkoutInputPanelProps) => {
@@ -212,6 +217,10 @@ const WorkoutInputPanel = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Label htmlFor="workout-text">Cole ou digite a descrição do treino:</Label>
             <div className="flex flex-wrap gap-1.5">
+              <LoadPlanOrTemplatePopover
+                alunoId={selectedAlunoId || undefined}
+                onSelect={onLoadPlanOrTemplate}
+              />
               <Button
                 type="button"
                 variant="outline"

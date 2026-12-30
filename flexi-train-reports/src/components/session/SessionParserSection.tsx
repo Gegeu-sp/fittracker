@@ -34,18 +34,27 @@ import {
 } from "@/components/ui/select";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ExerciseAutocompleteBar from "@/components/parser/ExerciseAutocompleteBar";
+import LoadPlanOrTemplatePopover, {
+  type LoadPlanOrTemplatePayload,
+} from "@/components/parser/LoadPlanOrTemplatePopover";
 import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { useExerciseCatalog } from "@/hooks/useExerciseCatalog";
 import { useSessionTimerActions } from "@/hooks/useSessionTimerContext";
 import { getAlunos } from "@/services/apiAlunos";
 import { createWorkout, getWorkoutsByAluno } from "@/services/apiWorkouts";
 import { formatLocalIsoDate } from "@/lib/weeklyVolume";
 import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
+import {
+  WEIGHT_STEP_OPTIONS,
+  loadWeightStepKg,
+  saveWeightStepKg,
+  type WeightStepKg,
+} from "@/lib/parserDraft";
 import { buildSessionNotes } from "@/lib/sessionTimers";
 import { parseStudentObjectives } from "@/lib/studentObjectives";
 import { formatIntegerPtBr, formatKg } from "@/lib/numberFormat";
 import {
-  DEFAULT_WEIGHT_STEP_KG,
   PSE_SCALE,
   adjustWorkoutSetInText,
   findLastExerciseExecutionMap,
@@ -119,11 +128,24 @@ const SessionParserSection = ({
   onWorkoutSaved,
 }: SessionParserSectionProps) => {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const { catalog } = useExerciseCatalog();
   const { triggerAutoRest } = useSessionTimerActions();
   const fireQuickRest = onTriggerAutoRest ?? triggerAutoRest;
   const workoutTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [cursorPos, setCursorPos] = useState(0);
+  const [weightStepKg, setWeightStepKg] = useState<WeightStepKg>(() =>
+    loadWeightStepKg(user?.id),
+  );
+
+  useEffect(() => {
+    setWeightStepKg(loadWeightStepKg(user?.id));
+  }, [user?.id]);
+
+  const handleSelectWeightStep = (step: WeightStepKg) => {
+    setWeightStepKg(step);
+    saveWeightStepKg(user?.id, step);
+  };
 
   const [selectedAlunoId, setSelectedAlunoId] = useState(
     () => initialState?.selectedAlunoId || initialAlunoId || "",
@@ -151,6 +173,7 @@ const SessionParserSection = ({
   const [pendingCopyText, setPendingCopyText] = useState<{
     text: string;
     tipoTreino?: string;
+    sourceLabel?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -272,16 +295,30 @@ const SessionParserSection = ({
     }
   };
 
-  const applyCopiedWorkout = (text: string, nextTipo?: string) => {
+  const applyCopiedWorkout = (text: string, nextTipo?: string, sourceLabel?: string) => {
     setWorkoutText(text);
     setCompletedSetKeys([]);
-    if (nextTipo && !tipoTreino.trim()) {
+    if (nextTipo && (!tipoTreino.trim() || sourceLabel)) {
       setTipoTreino(nextTipo);
     }
     toast({
-      title: "Último treino carregado",
-      description: "Os exercícios da última sessão foram preenchidos no Parser.",
+      title: sourceLabel ? `${sourceLabel} carregado` : "Último treino carregado",
+      description: sourceLabel
+        ? "O modelo original não será alterado — ajuste livremente durante a sessão."
+        : "Os exercícios da última sessão foram preenchidos no Parser.",
     });
+  };
+
+  const handleLoadPlanOrTemplate = (payload: LoadPlanOrTemplatePayload) => {
+    if (workoutText.trim().length > 0 && workoutText.trim() !== payload.workoutText.trim()) {
+      setPendingCopyText({
+        text: payload.workoutText,
+        tipoTreino: payload.tipoTreino,
+        sourceLabel: payload.sourceLabel,
+      });
+      return;
+    }
+    applyCopiedWorkout(payload.workoutText, payload.tipoTreino, payload.sourceLabel);
   };
 
   const handleCopyLastWorkout = async () => {
@@ -529,6 +566,10 @@ const SessionParserSection = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label htmlFor="session-workout-text">Exercícios executados na sessão:</Label>
                 <div className="flex flex-wrap gap-1.5">
+                  <LoadPlanOrTemplatePopover
+                    alunoId={selectedAlunoId || undefined}
+                    onSelect={handleLoadPlanOrTemplate}
+                  />
                   <Button
                     type="button"
                     variant="outline"
@@ -783,10 +824,29 @@ const SessionParserSection = ({
                 </div>
 
                 <div className="space-y-3">
-                  <h4 className="font-medium text-primary flex items-center gap-2">
-                    <Target className="h-4 w-4" />
-                    Detalhamento por Exercício
-                  </h4>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="font-medium text-primary flex items-center gap-2">
+                      <Target className="h-4 w-4" />
+                      Detalhamento por Exercício
+                    </h4>
+                    <div className="flex items-center gap-1" role="group" aria-label="Passo de ajuste de carga">
+                      <span className="text-[11px] text-muted-foreground mr-0.5">Passo:</span>
+                      {WEIGHT_STEP_OPTIONS.map((step) => (
+                        <button
+                          key={step}
+                          type="button"
+                          onClick={() => handleSelectWeightStep(step)}
+                          className={`h-6 px-2 rounded-md border text-[11px] font-medium tabular-nums transition-colors ${
+                            weightStepKg === step
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-card text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {String(step).replace(".", ",")} kg
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
                   <div className="max-h-[420px] overflow-y-auto pr-1 space-y-2.5">
                     {parsedWorkout.exercises.map((exercise, index) => {
@@ -878,7 +938,7 @@ const SessionParserSection = ({
                                               exerciseIndex: index,
                                               setIndex: detailIndex,
                                               field: "weight",
-                                              delta: -DEFAULT_WEIGHT_STEP_KG,
+                                              delta: -weightStepKg,
                                             }),
                                           )
                                         }
@@ -887,7 +947,7 @@ const SessionParserSection = ({
                                         <Minus className="h-3 w-3" />
                                       </button>
                                       <span className="px-1 text-[10px] font-medium text-foreground/80">
-                                        {DEFAULT_WEIGHT_STEP_KG} kg
+                                        {String(weightStepKg).replace(".", ",")} kg
                                       </span>
                                       <button
                                         type="button"
@@ -898,7 +958,7 @@ const SessionParserSection = ({
                                               exerciseIndex: index,
                                               setIndex: detailIndex,
                                               field: "weight",
-                                              delta: DEFAULT_WEIGHT_STEP_KG,
+                                              delta: weightStepKg,
                                             }),
                                           )
                                         }
@@ -986,12 +1046,20 @@ const SessionParserSection = ({
         onClose={() => setPendingCopyText(null)}
         onConfirm={() => {
           if (pendingCopyText) {
-            applyCopiedWorkout(pendingCopyText.text, pendingCopyText.tipoTreino);
+            applyCopiedWorkout(
+              pendingCopyText.text,
+              pendingCopyText.tipoTreino,
+              pendingCopyText.sourceLabel,
+            );
           }
           setPendingCopyText(null);
         }}
         title="Substituir exercícios atuais?"
-        description="Já existem exercícios digitados nesta sessão. Deseja substituí-los pelo último treino registrado deste aluno?"
+        description={
+          pendingCopyText?.sourceLabel
+            ? `Já existem exercícios digitados nesta sessão. Deseja substituí-los por "${pendingCopyText.sourceLabel}"?`
+            : "Já existem exercícios digitados nesta sessão. Deseja substituí-los pelo último treino registrado deste aluno?"
+        }
         confirmText="Substituir"
         cancelText="Manter atual"
       />

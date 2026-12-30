@@ -21,6 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -42,6 +43,7 @@ import { toast } from "@/hooks/use-toast";
 import { getAlunos } from "@/services/apiAlunos";
 import {
   createScheduledSession,
+  createScheduledSessionsBatch,
   deleteScheduledSession,
   getScheduledSessions,
   updateScheduledSession,
@@ -49,8 +51,10 @@ import {
 } from "@/services/apiSchedule";
 import {
   SCHEDULE_STATUS_META,
+  WEEKDAY_LABELS,
   computeAttendanceStats,
   detectScheduleConflicts,
+  expandWeeklyRecurrenceDates,
   getTodaySessions,
   getWeekDates,
   type ScheduledSession,
@@ -88,6 +92,9 @@ const SchedulePage = () => {
   const [formFocus, setFormFocus] = useState("");
   const [formStatus, setFormStatus] = useState<ScheduledSessionStatus>("agendada");
   const [formNotes, setFormNotes] = useState("");
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [recurringWeekdays, setRecurringWeekdays] = useState<number[]>([]);
+  const [recurringWeeks, setRecurringWeeks] = useState("4");
 
   const todayIso = useMemo(() => formatLocalIsoDate(new Date()), []);
   const weekDates = useMemo(() => getWeekDates(parseLocalDate(anchorDate)), [anchorDate]);
@@ -118,14 +125,18 @@ const SchedulePage = () => {
   const stats = useMemo(() => computeAttendanceStats(visibleSessions), [visibleSessions]);
 
   const openNew = (defaultDate?: string) => {
+    const targetDate = defaultDate || anchorDate;
     setEditing(null);
     setFormAlunoId("");
-    setFormDate(defaultDate || anchorDate);
+    setFormDate(targetDate);
     setFormTime("08:00");
     setFormDuration("60");
     setFormFocus("");
     setFormStatus("agendada");
     setFormNotes("");
+    setIsRecurring(false);
+    setRecurringWeekdays([parseLocalDate(targetDate).getDay()]);
+    setRecurringWeeks("4");
     setDialogOpen(true);
   };
 
@@ -138,8 +149,25 @@ const SchedulePage = () => {
     setFormFocus(session.foco_divisao || "");
     setFormStatus(session.status);
     setFormNotes(session.observacoes || "");
+    setIsRecurring(false);
     setDialogOpen(true);
   };
+
+  const toggleRecurringWeekday = (day: number) => {
+    setRecurringWeekdays((prev) =>
+      prev.includes(day) ? prev.filter((item) => item !== day) : [...prev, day].sort((a, b) => a - b),
+    );
+  };
+
+  const recurrencePreviewDates = useMemo(() => {
+    if (!isRecurring || editing) return [];
+    const parsedWeeks = Number.parseInt(recurringWeeks, 10);
+    return expandWeeklyRecurrenceDates(
+      formDate,
+      recurringWeekdays,
+      Number.isFinite(parsedWeeks) ? parsedWeeks : 4,
+    );
+  }, [isRecurring, editing, formDate, recurringWeekdays, recurringWeeks]);
 
   const shiftDate = (direction: -1 | 1) => {
     const base = parseLocalDate(anchorDate);
@@ -181,15 +209,42 @@ const SchedulePage = () => {
       };
       if (editing) {
         await updateScheduledSession(editing.id, payload);
+        await queryClient.invalidateQueries({ queryKey: ["scheduled-sessions"] });
+        setDialogOpen(false);
+        toast({
+          title: "Aula atualizada!",
+          description: `${formatDateDisplay(formDate)} às ${formTime}.`,
+        });
+      } else if (isRecurring) {
+        if (recurrencePreviewDates.length === 0) {
+          toast({
+            title: "Selecione os dias da semana",
+            description: "Marque ao menos um dia para gerar as aulas recorrentes.",
+            variant: "destructive",
+          });
+          setIsSaving(false);
+          return;
+        }
+        const batch = recurrencePreviewDates.map((dateIso) => ({
+          ...payload,
+          dataAula: dateIso,
+        }));
+        const created = await createScheduledSessionsBatch(batch);
+        await queryClient.invalidateQueries({ queryKey: ["scheduled-sessions"] });
+        setDialogOpen(false);
+        toast({
+          title: `${created.length} aula(s) agendada(s)!`,
+          description: `Recorrência semanal salva às ${formTime}.`,
+        });
       } else {
         await createScheduledSession(payload);
+        await queryClient.invalidateQueries({ queryKey: ["scheduled-sessions"] });
+        setDialogOpen(false);
+        toast({
+          title: "Aula agendada!",
+          description: `${formatDateDisplay(formDate)} às ${formTime}.`,
+        });
       }
-      await queryClient.invalidateQueries({ queryKey: ["scheduled-sessions"] });
-      setDialogOpen(false);
-      toast({
-        title: editing ? "Aula atualizada!" : "Aula agendada!",
-        description: `${formatDateDisplay(formDate)} às ${formTime}.`,
-      });
     } catch (error) {
       console.error("Erro ao salvar aula:", error);
       toast({
@@ -627,6 +682,76 @@ const SchedulePage = () => {
                 </Select>
               </div>
             </div>
+
+            {!editing && (
+              <div className="rounded-xl border border-border/75 bg-muted/25 p-3 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <Label htmlFor="sch-recurring" className="text-sm font-medium">
+                      Repetir semanalmente
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Gere várias aulas em lote para o aluno fixo.
+                    </p>
+                  </div>
+                  <Switch
+                    id="sch-recurring"
+                    checked={isRecurring}
+                    onCheckedChange={(checked) => {
+                      setIsRecurring(checked);
+                      if (checked && recurringWeekdays.length === 0) {
+                        setRecurringWeekdays([parseLocalDate(formDate).getDay()]);
+                      }
+                    }}
+                  />
+                </div>
+
+                {isRecurring && (
+                  <div className="space-y-3 pt-1">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Dias da semana</Label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {WEEKDAY_LABELS.map((day) => {
+                          const selected = recurringWeekdays.includes(day.value);
+                          return (
+                            <Button
+                              key={day.value}
+                              type="button"
+                              size="sm"
+                              variant={selected ? "default" : "outline"}
+                              onClick={() => toggleRecurringWeekday(day.value)}
+                              className="h-7 px-2.5 text-xs"
+                            >
+                              {day.short}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                      <div className="space-y-1.5 w-32">
+                        <Label htmlFor="sch-weeks" className="text-xs">
+                          Semanas (1–12)
+                        </Label>
+                        <Input
+                          id="sch-weeks"
+                          type="number"
+                          min={1}
+                          max={12}
+                          value={recurringWeeks}
+                          onChange={(e) => setRecurringWeeks(e.target.value)}
+                          className="h-8"
+                        />
+                      </div>
+                      <Badge variant="secondary" className="text-xs metric-number mb-1">
+                        {recurrencePreviewDates.length} aula(s) serão criadas
+                      </Badge>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="sch-notes">Observações</Label>

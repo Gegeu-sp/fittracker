@@ -20,7 +20,9 @@ import {
   MoreVertical,
   Loader2,
   Trash2,
-  MessageCircle
+  MessageCircle,
+  Timer,
+  Dumbbell,
 } from "lucide-react";
 import { 
   DropdownMenu,
@@ -34,6 +36,8 @@ import { getAlunos, deleteAluno } from "@/services/apiAlunos";
 import { getWorkouts } from "@/services/apiWorkouts";
 import { invalidateTrainingQueries } from "@/lib/queryInvalidation";
 import { matchesObjectiveSearch, parseStudentObjectives } from "@/lib/studentObjectives";
+import { formatRelativeDaysLabel } from "@/lib/scheduleHelpers";
+import { buildWhatsAppShareUrl, resolveStudentPhone } from "@/lib/whatsappShare";
 import type { Database } from "@/integrations/supabase/types";
 import StudentForm from "./StudentForm";
 import ConfirmDialog from "./ConfirmDialog";
@@ -90,6 +94,17 @@ const StudentList = () => {
     const map = new Map<string, number>();
     for (const workout of workouts) {
       map.set(workout.aluno_id, (map.get(workout.aluno_id) ?? 0) + 1);
+    }
+    return map;
+  }, [workouts]);
+
+  const lastWorkoutDateByStudent = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const workout of workouts) {
+      const current = map.get(workout.aluno_id);
+      if (!current || workout.data_treino > current) {
+        map.set(workout.aluno_id, workout.data_treino);
+      }
     }
     return map;
   }, [workouts]);
@@ -287,12 +302,15 @@ const StudentList = () => {
                       </Avatar>
                       <div>
                         <CardTitle className="text-lg text-foreground truncate max-w-[150px] md:max-w-[200px]" title={aluno.nome}>{aluno.nome}</CardTitle>
-                        <div className="flex items-center gap-1.5 mt-1">
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
                           <Badge className={`text-xs ${getStatusColor(aluno.status)}`}>
                             {getStatusText(aluno.status)}
                           </Badge>
                           <Badge variant="outline" className="text-xs metric-number">
                             {workoutCountByStudent.get(aluno.id) ?? 0} treino(s)
+                          </Badge>
+                          <Badge variant="secondary" className="text-[11px] font-medium">
+                            {formatRelativeDaysLabel(lastWorkoutDateByStudent.get(aluno.id))}
                           </Badge>
                         </div>
                       </div>
@@ -384,6 +402,69 @@ const StudentList = () => {
                             </Badge>
                           ))}
                         </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Atalhos rápidos 1-toque */}
+                  {(() => {
+                    const phoneInfo = resolveStudentPhone(aluno);
+                    const hasPhone = Boolean(phoneInfo.normalized);
+                    const firstName = aluno.nome.trim().split(" ")[0] || "aluno(a)";
+                    return (
+                      <div className="flex items-center gap-1.5 pt-2 border-t border-border/60">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 flex-1 text-xs border-primary/30 text-primary hover:bg-primary/10"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate("/session", {
+                              state: { preselectedAlunoId: aluno.id },
+                            });
+                          }}
+                        >
+                          <Timer className="h-3.5 w-3.5 mr-1 shrink-0" />
+                          Sessão
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 flex-1 text-xs"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate("/parser", {
+                              state: { preselectedAlunoId: aluno.id },
+                            });
+                          }}
+                        >
+                          <Dumbbell className="h-3.5 w-3.5 mr-1 shrink-0" />
+                          Treino
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={!hasPhone}
+                          title={
+                            hasPhone
+                              ? `Enviar mensagem via WhatsApp (${phoneInfo.display})`
+                              : "Sem telefone ou WhatsApp cadastrado"
+                          }
+                          className="h-8 px-2.5 text-xs border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const url = buildWhatsAppShareUrl(
+                              `Olá, ${firstName}! Tudo bem?`,
+                              aluno,
+                            );
+                            window.open(url, "_blank", "noopener,noreferrer");
+                          }}
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                        </Button>
                       </div>
                     );
                   })()}

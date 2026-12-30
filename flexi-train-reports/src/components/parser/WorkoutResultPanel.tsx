@@ -32,6 +32,7 @@ interface WorkoutResultPanelProps {
   usingWhatsapp: boolean;
   fallbackTelefone: boolean;
   canSend: boolean;
+  whatsappApiConfigured?: boolean;
   isExporting: boolean;
   isSendingWhatsapp: boolean;
   cardPreferences: WorkoutCardPreferences;
@@ -49,6 +50,7 @@ const WorkoutResultPanel = ({
   usingWhatsapp,
   fallbackTelefone,
   canSend,
+  whatsappApiConfigured = true,
   isExporting,
   isSendingWhatsapp,
   cardPreferences,
@@ -180,26 +182,28 @@ const WorkoutResultPanel = ({
                     Abrir no WhatsApp
                   </Button>
 
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={onSendWhatsapp}
-                    disabled={!canSend || isSendingWhatsapp}
-                    title={
-                      !canSend
-                        ? "Selecione um aluno com WhatsApp ou telefone cadastrado"
-                        : "Enviar cartão em imagem via Evolution API (opcional)"
-                    }
-                    className="border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
-                  >
-                    {isSendingWhatsapp ? (
-                      <Zap className="h-4 w-4 mr-1.5 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4 mr-1.5" />
-                    )}
-                    {isSendingWhatsapp ? "Enviando..." : "Enviar Cartão"}
-                  </Button>
+                  {whatsappApiConfigured && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onSendWhatsapp}
+                      disabled={!canSend || isSendingWhatsapp}
+                      title={
+                        !canSend
+                          ? "Selecione um aluno com WhatsApp ou telefone cadastrado"
+                          : "Enviar cartão em imagem via Evolution API (opcional)"
+                      }
+                      className="border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                    >
+                      {isSendingWhatsapp ? (
+                        <Zap className="h-4 w-4 mr-1.5 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4 mr-1.5" />
+                      )}
+                      {isSendingWhatsapp ? "Enviando..." : "Enviar Cartão"}
+                    </Button>
+                  )}
                 </div>
               </div>
 

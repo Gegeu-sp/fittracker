@@ -152,3 +152,75 @@ export function getWeekDates(referenceDate: Date): string[] {
     return formatLocalIsoDate(d);
   });
 }
+
+export const WEEKDAY_LABELS = [
+  { value: 0, short: "Dom", label: "Domingo" },
+  { value: 1, short: "Seg", label: "Segunda" },
+  { value: 2, short: "Ter", label: "Terça" },
+  { value: 3, short: "Qua", label: "Quarta" },
+  { value: 4, short: "Qui", label: "Quinta" },
+  { value: 5, short: "Sex", label: "Sexta" },
+  { value: 6, short: "Sáb", label: "Sábado" },
+] as const;
+
+export function expandWeeklyRecurrenceDates(
+  startDateIso: string,
+  weekdays: number[],
+  weeksCount: number,
+): string[] {
+  const cleanDate = (startDateIso || "").split("T")[0];
+  const match = cleanDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return [];
+
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10) - 1;
+  const day = Number.parseInt(match[3], 10);
+  const start = new Date(year, month, day);
+  if (Number.isNaN(start.getTime())) return [];
+
+  const validWeekdays = new Set(
+    weekdays.filter((w) => Number.isInteger(w) && w >= 0 && w <= 6),
+  );
+  if (validWeekdays.size === 0) return [];
+
+  const safeWeeks = Math.max(1, Math.min(12, Math.floor(Number.isFinite(weeksCount) ? weeksCount : 1)));
+  const totalDays = safeWeeks * 7;
+  const results: string[] = [];
+
+  for (let offset = 0; offset < totalDays; offset += 1) {
+    const current = new Date(year, month, day + offset);
+    if (validWeekdays.has(current.getDay())) {
+      results.push(formatLocalIsoDate(current));
+    }
+  }
+
+  return results;
+}
+
+export function formatRelativeDaysLabel(
+  lastDateIso: string | null | undefined,
+  referenceDate: Date = new Date(),
+): string {
+  const cleanDate = (lastDateIso || "").split("T")[0];
+  const match = cleanDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return "Sem treinos";
+
+  const target = new Date(
+    Number.parseInt(match[1], 10),
+    Number.parseInt(match[2], 10) - 1,
+    Number.parseInt(match[3], 10),
+  );
+  if (Number.isNaN(target.getTime())) return "Sem treinos";
+
+  const refMidnight = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate(),
+  );
+  const diffMs = refMidnight.getTime() - target.getTime();
+  const diffDays = Math.round(diffMs / 86_400_000);
+
+  if (diffDays <= 0) return "Hoje";
+  if (diffDays === 1) return "Ontem";
+  return `Há ${diffDays}d`;
+}

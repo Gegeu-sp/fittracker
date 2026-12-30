@@ -5,6 +5,7 @@ import {
   buildEditableWorkoutFromPlan,
   clearStudentCheckinDraft,
   computeCheckinTotals,
+  createExtraCheckinExercise,
   formatStudentCredentialsWhatsApp,
   isStudentCheckinWorkout,
   loadStudentCheckinDraft,
@@ -186,5 +187,29 @@ describe("studentCheckin", () => {
     expect(msg).toContain("maria@exemplo.com");
     expect(msg).toContain("abc12345");
     expect(msg).toContain("Personal João");
+  });
+
+  it("cria exercício extra válido e inclui no cálculo de totais e serialização", () => {
+    const extra = createExtraCheckinExercise({
+      name: "  Panturrilha em pé  ",
+      series: 4,
+      repeticoes: "15",
+      peso: 30,
+    });
+    expect(extra.isExtra).toBe(true);
+    expect(extra.name).toBe("Panturrilha em pé");
+    expect(extra.sets).toHaveLength(1);
+    expect(extra.sets[0]).toMatchObject({ series: 4, repeticoes: "15", peso: 30, completed: false });
+
+    const totals = computeCheckinTotals([extra]);
+    expect(totals.exercisesCount).toBe(1);
+    expect(totals.totalSets).toBe(4);
+    expect(totals.totalReps).toBe(60);
+    expect(totals.totalVolume).toBe(1800);
+
+    const payload = serializeCheckinForSubmit([extra]);
+    expect(payload).toEqual([
+      { nome: "Panturrilha em pé", sets: [{ series: 4, repeticoes: "15", peso: 30 }] },
+    ]);
   });
 });
